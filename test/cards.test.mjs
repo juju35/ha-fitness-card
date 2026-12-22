@@ -129,6 +129,16 @@ test("an account over several devices is one source, named after the one that gi
   assert.deepEqual([p.name, ids(p, "steps"), ids(p, "sync")], ["Watch", ["sensor.x_total_steps"], ["sensor.x_last_synced"]]);
 });
 
+test("before the first sync of the day, yesterday's totals are not today's", async () => {
+  const { hass } = makeHass("watch");
+  const old = new Date(2026, 11, 21, 22).toISOString();
+  const states = { ...hass.states };
+  for (const id of ["sensor.watch_total_steps", "sensor.watch_total_intensity_minutes"]) states[id] = { ...states[id], last_updated: old };
+  const h = (await make("fitness-card", "watch", { states })).html();
+  assert.match(h, />0 <small>\/ 10,000/);
+  assert.match(h, /58 <small>\/ 150 min/, "yesterday's minutes counted once");
+});
+
 test("a sum with a part missing is left out", async () => {
   assert.equal(pick(home("polar", { steps: [1], daily_activity_steps: [5], light_sleep: [4, "h"], deep_sleep: [1, "h"] })).roles.sleep, undefined);
   const { hass } = makeHass("band");

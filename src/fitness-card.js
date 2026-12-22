@@ -115,9 +115,13 @@ class FitnessCard extends ScCard {
     const tz = rcZone(h);
     const id = (role) => pick.roles[role]?.[0]?.id;
     const st = (role) => h.states[id(role)];
-    // A role's value: its sensor's, or the weighted sum of its sensors.
+    // A role's value: its sensor's, or the weighted sum of its sensors. A total of the day last changed before midnight is
+    // yesterday's: the tracker has not synced today.
+    const midnight = rcDayStart(now, tz);
+    const past = (e) => Date.parse(h.states[e]?.last_updated) < midnight;
     const val = (role, kind) => {
-      const list = (pick.roles[role] || []).map(({ id: e, w }) => [ftValue(h.states[e], kind), w]);
+      const daily = role === "steps" || role === "intensity";
+      const list = (pick.roles[role] || []).map(({ id: e, w }) => [ftValue(h.states[e], kind) && daily && past(e) ? 0 : ftValue(h.states[e], kind), w]);
       return list.length && list.every(([v]) => v != null) ? list.reduce((sum, [v, w]) => sum + v * w, 0) : null;
     };
     const about = FT_SOURCES[pick.from.score]?.score ?? (pick.roles.score ? { kind: "energy", live: false, low: 25, mid: 50 } : null);

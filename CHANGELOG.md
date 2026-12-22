@@ -11,6 +11,7 @@
 - The steps goal reached is told under the title when the status shows the energy.
 - The intensity goal is read from the intensity sensor when it has no sensor of its own.
 - An account with several devices (the watch, the account, the gear) is one source: nothing is lost between them.
+- Before the first sync of the day, yesterday's steps and intensity are no longer shown as today's, nor counted twice in the week.
 - A sum with a part missing (a sleep stage left disabled, WHOOP, Withings, Apple Health) is no longer shown as a total.
 
 ## 1.0.0 - 2026-12-23
