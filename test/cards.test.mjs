@@ -129,6 +129,51 @@ test("an account over several devices is one source, named after the one that gi
   assert.deepEqual([p.name, ids(p, "steps"), ids(p, "sync")], ["Watch", ["sensor.x_total_steps"], ["sensor.x_last_synced"]]);
 });
 
+test("a ring's week: the nights at the end of their day, the average and the week before", async () => {
+  const { card, html } = await make("fitness-card", "watch");
+  assert.match(html(), /Steps · last 7 days[\s\S]*Average 7,776 · [+-]\d+% vs the week before/);
+  assert.match(html(), /data-ring="sleep"/);
+  card._ringOf = "sleep";
+  card._redraw();
+  assert.match(html(), /Sleep · last 7 days/);
+  assert.match(html(), /<title>6 h 42<\/title>/, "the night of Monday, not the one before it");
+  card._ringOf = "intensity";
+  card._redraw();
+  assert.match(html(), /Intensity · last 7 days/);
+  assert.doesNotMatch(html(), /class="gl"/, "a weekly goal has no line per day");
+  card._foldAll();
+  assert.match(html(), /Steps · last 7 days/);
+});
+
+test("days in a row: today counts once its goal is reached", async () => {
+  assert.match((await make("fitness-card", "watch", { config: { steps_goal: 5000 } })).html(), /In a row: \d+/);
+  const row = async (goal) => /In a row: (\d+)/.exec((await make("fitness-card", "watch", { config: { steps_goal: goal } })).html())?.[1];
+  // Before today (7860): 8100, 5300, 10980, 7600, 10450, 6900, 5100.
+  assert.equal(await row(5200), "7");
+  assert.equal(await row(7900), undefined, "yesterday alone is not a row");
+});
+
+test("beyond the goal, a second lap; a goal from an entity", async () => {
+  assert.doesNotMatch((await make("fitness-card", "watch")).html(), /arc lap/);
+  const { hass } = makeHass("watch");
+  const goal = (state, unit_of_measurement) => ({ entity_id: "input_number.g", state, attributes: { unit_of_measurement } });
+  const with_ = async (option, st) => (await make("fitness-card", "watch", { states: { ...hass.states, "input_number.g": st }, config: { [option]: "input_number.g" } })).html();
+  assert.match(await with_("steps_goal", goal("5000")), /arc lap t-blue[\s\S]*\/ 5,000/);
+  assert.match(await with_("sleep_goal", goal("7.5")), /\/ 7 h 30/);
+  assert.match(await with_("sleep_goal", goal("420", "min")), /\/ 7 h</);
+  assert.match(await with_("steps_goal", goal("unavailable")), /\/ 10,000/, "the tracker's own goal meanwhile");
+});
+
+test("a measure's month, or its details without statistics", async () => {
+  const { card, html } = await make("fitness-card", "watch");
+  await card._openMonth("rhr", "sensor.watch_resting_heart_rate");
+  assert.match(html(), /Resting HR · last 30 days[\s\S]*Average 5\d/);
+  await card._openMonth("rhr", "sensor.watch_resting_heart_rate");
+  assert.doesNotMatch(html(), /last 30 days/);
+  await card._openMonth("vo2", "sensor.watch_vo2_max");
+  assert.doesNotMatch(html(), /last 30 days/);
+});
+
 test("before the first sync of the day, yesterday's totals are not today's", async () => {
   const { hass } = makeHass("watch");
   const old = new Date(2026, 11, 21, 22).toISOString();
@@ -212,7 +257,7 @@ test("a watch: three rings, the week's intensity, the energy folded, then its cu
   assert.match(h, /tone t-green"/);
   assert.match(h, /Days on goal: 2/);
   assert.doesNotMatch(h, /class="cv/);
-  assert.deepEqual(hass.ws.map((m) => m.type).sort(), ["history/history_during_period", "recorder/statistics_during_period"]);
+  assert.deepEqual(hass.ws.map((m) => m.type).sort(), ["history/history_during_period", "recorder/statistics_during_period", "recorder/statistics_during_period"]);
   card._open.add("energy");
   card._redraw();
   assert.match(html(), /class="cv[\s\S]*class="nt"/);

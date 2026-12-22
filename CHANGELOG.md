@@ -6,6 +6,10 @@
 - **Choose the measures** and their order with `metrics`, in the visual editor too.
 - **Stress**: Garmin's average of the day and its level, shown by default on a watch without an HRV.
 - **Sets and reps** of a strength workout in the latest activities.
+- **The week of each ring**: tap the steps, the intensity or the sleep. With the **days in a row** at the goal and the average against the week before.
+- **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max, the stress…
+- **A second lap** of the ring beyond the goal.
+- `steps_goal`, `sleep_goal` and `intensity_goal` take an **entity** too, like an `input_number`.
 
 ### Fixes
 - The steps goal reached is told under the title when the status shows the energy.

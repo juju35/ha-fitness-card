@@ -428,6 +428,16 @@ export const ftDays = (rows, tz) => {
   return out;
 };
 
+// The last value of each day, for a figure that is replaced once a day (a night, a resting heart rate).
+export const ftLasts = (rows, tz) => {
+  const out = new Map();
+  for (const r of rows || []) {
+    const v = r.mean ?? r.state;
+    if (v != null) out.set(rcDayStart((typeof r.start === "number" ? r.start : Date.parse(r.start)) + 1000, tz), Number(v));
+  }
+  return out;
+};
+
 // The first day of the week of `now`: the profile's, else Monday (the week the trackers count over).
 export const ftWeekStart = (now, tz, first) => {
   const { y, mo, d } = rcParts(now, tz);

@@ -25,8 +25,12 @@ export const pageScript = () => `(() => {
   };
 })();`;
 
+// The hours slept of the 14 nights before the last one, and a resting heart rate slowly going down over a month.
+const NIGHTS = [6.9, 7.4, 7.1, 6.6, 7.8, 8.2, 7.0, 7.3, 6.8, 7.6, 8.1, 8.4, 7.2, 6.7];
+const HEART = Array.from({ length: 29 }, (_, i) => 56 - i * 0.12 + 1.3 * Math.sin(i * 1.3));
 // The steps and the intensity minutes of the 13 days before today (Monday was yesterday).
-const STEPS = [7210, 9840, 11200, 6480, 8900, 12300, 5100, 6900, 10450, 7600, 10980, 5300, 8100];
+const EARLIER = Array.from({ length: 20 }, (_, i) => Math.round(7600 + 2300 * Math.sin(i * 1.7)));
+const STEPS = [...EARLIER, 7210, 9840, 11200, 6480, 8900, 12300, 5100, 6900, 10450, 7600, 10980, 5300, 8100];
 const MINUTES = [20, 34, 0, 41, 12, 55, 0, 22, 48, 10, 62, 0, 58];
 
 const ACTIVITIES = [
@@ -151,10 +155,16 @@ export const setup = (s) => {
     registry.push({ entity_id: id, platform, device_id: dev, config_entry_id: platform, unique_id: uid ? `abc_${key}` : `abc-${registry.length}` });
   };
   SCENES[s.scene]({ put, series });
-  const days = (list) => list.map((v, i) => ({ start: new Date(2026, 11, 9 + i).getTime(), change: v, max: v }));
+  const days = (list) => list.map((v, i) => ({ start: new Date(2026, 11, 22 - list.length + i).getTime(), change: v, max: v, mean: v }));
   const stats = Object.fromEntries(Object.entries(series.stats).map(([id, list]) => [id, days(list)]));
   for (const id of Object.keys(states)) {
     if (/_(total|health)_steps$/.test(id)) stats[id] = days(STEPS);
+    if (/sleep_duration$/.test(id)) {
+      const unit = states[id].attributes.unit_of_measurement === "h" ? 1 : 60;
+      // The night before until the sync of the morning.
+      stats[id] = NIGHTS.flatMap((v, i) => [[1, NIGHTS[i - 1] ?? v], [23, v]].map(([h, x]) => ({ start: new Date(2026, 11, 8 + i, h).getTime(), mean: x * unit })));
+    }
+    if (/_resting_heart_rate$/.test(id)) stats[id] = days(HEART);
     if (/intensity_minutes$|exercise_time$/.test(id)) stats[id] = days(MINUTES);
   }
   return {

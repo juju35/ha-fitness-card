@@ -45,11 +45,12 @@ An illustrated Lovelace card for **your fitness**: the energy you have left, the
 
 ## Features
 
-- **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring
+- **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring. Beyond a goal, a **second lap** starts
 - **Your energy over the day**, folded: its curve over 24 hours with the night behind; for a score given once a day, its last two weeks
 - **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, stress, recovery time, strain, training load; **choose them and their order**
 - **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect, sets and reps, and **time in each heart rate zone**; the workout planned today when there is one
-- **The week**: the steps of the last seven days and the days on goal
+- **The week of each ring**: tap the steps, the intensity or the sleep for its last seven days, the days on goal and **in a row**, and the average against the week before
+- **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max or the stress for its trend
 - **Status**: ready, take it easy, rest, high or low energy, goal reached, not synced
 - **Illustrated header**: a **runner on a mountain trail**, by day or by night, whose shirt takes the colour of the status
 - **No set-up**: 15 integrations recognised, whatever the language of the entities; **mix several devices** (the watch for the sleep, the phone for the steps)
@@ -152,9 +153,9 @@ type: custom:fitness-mini-card
 | `devices` | list | the first tracker found | Both: the trackers of one person; the first that has a figure gives it. An activity app that makes a device per activity (Strava) needs only one of them |
 | `entities` | map | found | Both, YAML only: a sensor for a [role](#entities), in place of the one found. Without `devices`, the other figures come from the devices of these sensors only |
 | `title` | string | the device's name | Card title |
-| `steps_goal` | number | the tracker's, else `10000` | Both: steps per day |
-| `sleep_goal` | number | the tracker's, else `8` | Both: hours of sleep per night |
-| `intensity_goal` | number | the tracker's, else `150` a week (`30` a day for a phone) | Both: intensity minutes |
+| `steps_goal` | number or entity | the tracker's, else `10000` | Both: steps per day. The three goals also take an entity (YAML only), like an `input_number` that an automation moves |
+| `sleep_goal` | number or entity | the tracker's, else `8` | Both: hours of sleep per night |
+| `intensity_goal` | number or entity | the tracker's, else `150` a week (`30` a day for a phone) | Both: intensity minutes |
 | `intensity_period` | string | by tracker | Both, YAML only: `week` or `day`, what the intensity goal counts over |
 | `show_title` | boolean | `true` | Both: show the title |
 | `show_subtitle` | boolean | `true` | Both: the line under the title |
@@ -163,7 +164,7 @@ type: custom:fitness-mini-card
 | `metrics` | list | all the tracker gives | Both: the measures to show, in this order: [their names](#entities) |
 | `show_activities` | boolean | `true` | Both: the activities |
 | `show_route` | boolean | `false` | Both: the outline of the last activity's route, without a map (Garmin, Strava). It can give away where you live: leave it off on a shared dashboard |
-| `show_week` | boolean | `true` | Both: the steps of the last seven days (put away while the activities are open) |
+| `show_week` | boolean | `true` | Both: the last seven days of a ring (put away while the activities are open) |
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
@@ -213,6 +214,11 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy.png" alt="Energy of the day" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities.png" alt="Latest activities, with the route" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy-dark.png" alt="Energy of the day, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities-dark.png" alt="Latest activities, with the route, dark" width="400"> |
 
+| The week of a ring | 30 days of a measure |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sleep-week.png" alt="The week of a ring" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-month.png" alt="30 days of a measure" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sleep-week-dark.png" alt="The week of a ring, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-month-dark.png" alt="30 days of a measure, dark" width="400"> |
+
 ### Animations
 
 **The runner** runs along the trail (still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
@@ -235,7 +241,10 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 - **The figure in the middle**: Body Battery, readiness or recovery, else the share of the steps goal
 - **Intensity**: a vigorous minute counts twice. The week starts on the first day of your profile, Monday by default: the past days come from the statistics, today from the sensor
 - **Pace** for a run, a walk or a hike, per 100 m for a swim, speed for a ride
-- **Requests**: 14 days of daily statistics (`recorder/statistics_during_period`) and, for a score that moves through the day, 24 hours of history (`history/history_during_period`), at first and every 10 minutes
+- **A tap** on a ring opens its week, a second one its details; a tap on a measure opens its 30 days, or its details when the recorder keeps no statistics of it. A tap elsewhere puts them away
+- **Days in a row**: against today's goal, over the last 60 days at most; the day under way counts once its goal is reached
+- **A night** is the last value of its day: before the sync of the morning, the sensor still has the night before
+- **Requests**: 60 days of daily statistics and 15 days of hourly ones for the sleep (`recorder/statistics_during_period`) and, for a score that moves through the day, 24 hours of history (`history/history_during_period`), at first and every 10 minutes
 - The card shows what the trackers record; it gives no medical advice
 
 ## Development
