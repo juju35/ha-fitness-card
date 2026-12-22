@@ -66,6 +66,7 @@ export const FT_SOURCES = {
       hrv: ["hrv_last_night_avg", "hrv_weekly_avg"],
       hrv_status: ["hrv_status"],
       hrv_range: ["hrv_baseline"],
+      hrv_week: ["hrv_weekly_avg"],
       stress: ["avg_stress_level"],
       stress_status: ["stress_qualifier"],
       calories: ["total_calories"],

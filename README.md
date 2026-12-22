@@ -48,7 +48,7 @@ An illustrated Lovelace card for **your fitness**: the energy you have left, the
 - **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring. Beyond a goal, a **second lap** starts
 - **Your energy over the day**, folded: its curve over 24 hours, with the **night and the activities** marked on it; for a score given once a day, its last two weeks
 - **Why this readiness**, folded: its parts (sleep, recovery, HRV, load, stress), the weakest one in the summary (Garmin)
-- **The usual range of the HRV** under its figure (Garmin)
+- **The usual range of the HRV** under its figure, with the average of the week in it, as Garmin tells the status
 - **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, stress, recovery time, strain, training load; **choose them and their order**
 - **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect, sets and reps, and **time in each heart rate zone**, with their share; the workout planned today when there is one
 - **The week of each ring**: tap the steps, the intensity or the sleep for its last seven days, the days on goal and **in a row**, and the average against the week before
@@ -164,7 +164,7 @@ type: custom:fitness-mini-card
 | `show_energy` | boolean | `true` | Both: the curve of the score and the parts of the readiness |
 | `show_measures` | boolean | `true` | Both: the measures |
 | `metrics` | list | all the tracker gives | Both: the measures to show, in this order: [their names](#entities) |
-| `show_activities` | boolean | `true` | Both: the activities |
+| `show_activities` | boolean | `true` | Both: the activities, on the curve of the energy too |
 | `show_route` | boolean | `false` | Both: the outline of the last activity's route, without a map (Garmin, Strava). It can give away where you live: leave it off on a shared dashboard |
 | `show_week` | boolean | `true` | Both: the last seven days of a ring (put away while the activities are open) |
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
@@ -184,7 +184,7 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | `steps`, `intensity`, `sleep` | The three rings; `steps_goal`, `intensity_goal` and `sleep_goal` their goals, `sleep_score` the score of the night |
 | `bedtime`, `wake`, `charged`, `drained` | The night behind the curve, and what the day charged and drained |
 | `rhr`, `vo2`, `hrv`, `stress`, `calories`, `active`, `distance`, `recovery`, `strain`, `load`, `pai`, `form`, `stand`, `level`, `ftp`, `streak`, `total` | The measures, by the name `metrics` takes. The stress is shown by default on a watch without an HRV, the active calories under the total ones |
-| `rhr_avg`, `hrv_status`, `hrv_range` (its `balancedLow` and `balancedUpper` attributes), `stress_status`, `floors`, `stand_goal` | The line under a measure |
+| `rhr_avg`, `hrv_status`, `hrv_range` (its `balancedLow` and `balancedUpper` attributes), `hrv_week`, `stress_status`, `floors`, `stand_goal` | The line under a measure |
 | `sync` | The last sync: over 26 hours ago, the status is *Not synced* |
 
 ### Status

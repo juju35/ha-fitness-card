@@ -331,13 +331,33 @@ test("a watch with fewer sensors: the stress, the goal told under the title, the
 
 test("the usual range of the HRV, and what makes the readiness", async () => {
   const { card, html, hass } = await make("fitness-card", "watch");
-  assert.match(html(), /Balanced · 49–66<\/span><span class="rg"[^>]*><i style="left:51\.0%"/);
+  assert.match(html(), /Balanced · 49–66<\/span><span class="rg"[^>]*><i style="left:54\.9%"/);
   assert.match(html(), /Readiness · 74<\/span><span class="tot">Cardio load 47 %/, "its weakest part");
   card._open.add("why");
   card._redraw();
   assert.equal((html().match(/class="fl"/g) || []).length, 6);
   const plain = { ...hass.states["sensor.watch_training_readiness"], attributes: {} };
   assert.doesNotMatch((await make("fitness-card", "watch", { states: { ...hass.states, "sensor.watch_training_readiness": plain } })).html(), /data-fold="why"/);
+});
+
+test("before the sync of the morning, the night before is not told twice", async () => {
+  const { hass } = makeHass("watch");
+  const id = "sensor.watch_total_sleep_duration";
+  const states = { ...hass.states, [id]: { ...hass.states[id], last_updated: new Date(2026, 11, 21, 7).toISOString() } };
+  const { card, html } = await make("fitness-card", "watch", { states, config: { sleep_goal: 6 } });
+  card._ringOf = "sleep";
+  card._redraw();
+  assert.match(html(), /7 h 28 <small>/, "the ring still has the last night known");
+  assert.equal((html().match(/<title>/g) || []).length, 6);
+  assert.match(html(), /Days on goal: 6/);
+});
+
+test("the activities hidden are not on the curve either", async () => {
+  const { card, html } = await make("fitness-card", "watch", { config: { show_activities: false } });
+  card._open.add("energy");
+  card._redraw();
+  assert.match(html(), /class="nt"/);
+  assert.doesNotMatch(html(), /class="ac|trail run/);
 });
 
 test("the levels of the brands", async () => {

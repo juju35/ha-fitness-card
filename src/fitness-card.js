@@ -152,9 +152,9 @@ class FitnessCard extends ScCard {
     if (h.callWS && !this._busy && (this._stale || this._data?.key !== key)) this._fetch(ids, score?.live ? score.id : null, nights, key);
     const data = this._data?.key === key ? this._data : { days: {}, nights: {}, curve: [] };
 
-    const rings = [this._stepsRing(pick, st, val, id), this._intensityRing(pick, val, id, data, now, tz), this._sleepRing(st, val, id)].filter(Boolean);
-    const known = ftActivities(h, pick);
-    const acts = this._config.show_activities === false ? [] : known.slice(0, FT_LATEST);
+    const rings = [this._stepsRing(pick, st, val, id), this._intensityRing(pick, val, id, data, now, tz), this._sleepRing(st, val, id, (pick.roles.sleep || []).some((x) => past(x.id)))].filter(Boolean);
+    const known = this._config.show_activities === false ? [] : ftActivities(h, pick);
+    const acts = known.slice(0, FT_LATEST);
     // The activities of the last 24 hours, marked on the curve of the energy.
     const recent = known.filter((a) => a.start > now - FT_DAY && a.start < now && a.seconds > 0).reverse();
     const sync = ftTime(st("sync")?.state);
@@ -252,13 +252,14 @@ class FitnessCard extends ScCard {
     return { today, period, ...this._ring("intensity", v, goal, id("intensity"), this._fmt(v), sub), of: `${this._fmt(goal)} min`, label: this._t(period === "day" ? "intensity" : "intensity_week") };
   }
 
-  _sleepRing(st, val, id) {
+  // `old`: not changed since midnight, so still the night before: it is not told again as today's in the week.
+  _sleepRing(st, val, id, old) {
     const v = val("sleep", "minutes");
     if (!v) return null;
     const own = this._ownGoal("sleep_goal", "minutes");
     const goal = own > 0 ? own : val("sleep_goal", "minutes") || FT_SLEEP;
     const score = val("sleep_score");
-    return { ...this._ring("sleep", v, goal, id("sleep"), this._hm(v), score == null ? "" : this._t("score_v", { v: this._fmt(score) })), of: this._hm(goal) };
+    return { today: old ? null : v, ...this._ring("sleep", v, goal, id("sleep"), this._hm(v), score == null ? "" : this._t("score_v", { v: this._fmt(score) })), of: this._hm(goal) };
   }
 
   _trend(days, score, now, tz) {
@@ -274,13 +275,18 @@ class FitnessCard extends ScCard {
   _week(pick, ring, data, now, tz) {
     const ids = pick.roles[ring.k];
     const from = ring.k === "sleep" ? data.nights : data.days;
-    const day = (n) => rcDayStart(now, tz, n);
+    // The midnights are the same until tomorrow, and the time zone makes each one slow to find.
+    const starts = rcMemo((this._memo ||= {}), "starts", [rcDayStart(now, tz), tz], () => new Map());
+    const day = (n) => {
+      if (!starts.has(n)) starts.set(n, rcDayStart(now, tz, n));
+      return starts.get(n);
+    };
     const kind = ring.k === "steps" ? "" : "minutes";
     const at = (t) => {
       const parts = ids.map(({ id, w }) => [from[id]?.get(t), ftFactor(this._hass.states[id], kind) * w]);
       return parts.every(([v]) => v != null) ? parts.reduce((sum, [v, w]) => sum + v * w, 0) : null;
     };
-    const today = ring.today ?? ring.v;
+    const today = "today" in ring ? ring.today : ring.v;
     const days = Array.from({ length: 7 }, (_, i) => ({ t: day(i - 6), v: i === 6 ? today : at(day(i - 6)) }));
     if (!days.some((d, i) => i < 6 && d.v != null)) return null;
     const goal = ring.period === "week" ? 0 : ring.goal;
@@ -495,7 +501,9 @@ class FitnessCard extends ScCard {
     add("vo2", num("vo2"));
     // The usual range of the HRV: a figure alone does not tell whether it is good.
     const { balancedLow: lo, balancedUpper: hi } = st("hrv_range")?.attributes ?? {};
-    const usual = val("hrv") != null && lo > 0 && hi > lo ? { lo, hi, at: Math.max(0, Math.min(1, (val("hrv") - 2 * lo + hi) / (3 * (hi - lo)))) } : null;
+    // Garmin compares the average of the week with it, not the last night.
+    const usually = val("hrv_week") ?? val("hrv");
+    const usual = val("hrv") != null && lo > 0 && hi > lo ? { at: Math.max(0, Math.min(1, (usually - 2 * lo + hi) / (3 * (hi - lo)))) } : null;
     const hrv = [this._word(st("hrv_status")), usual && `${this._fmt(lo)}–${this._fmt(hi)}`].filter(Boolean).join(" · ");
     add("hrv", num("hrv"), "ms", hrv, { balanced: "green", unbalanced: "amber", low: "red", poor: "red" }[st("hrv_status")?.state] ?? "");
     if (usual) out.at(-1).range = usual;

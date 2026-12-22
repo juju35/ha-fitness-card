@@ -13,7 +13,7 @@ await shoot({
   tag: "fitness-card",
   shots: [
     ...["watch", "drained", "older", "band", "phone", "sport"].flatMap((scene) => still(scene, { scene })),
-    ...still("energy", { scene: "watch", open: "[data-fold=energy]", config: { show_measures: false, show_activities: false, show_week: false } }),
+    ...still("energy", { scene: "watch", open: "[data-fold=energy]", config: { show_measures: false, show_week: false } }),
     ...still("readiness", { scene: "watch", open: "[data-fold=why]", config: { show_activities: false, show_week: false } }),
     ...still("activities", { scene: "watch", open: "[data-fold=acts]", config: { show_measures: false, show_energy: false, show_route: true } }),
     ...still("sleep-week", { scene: "watch", open: "[data-ring=sleep]", config: { show_measures: false, show_activities: false, show_energy: false } }),

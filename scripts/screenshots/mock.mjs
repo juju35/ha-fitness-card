@@ -66,6 +66,7 @@ const SCENES = {
     g("last_7_days_avg_resting_heart_rate", 54, "bpm");
     g("vo2_max", 47);
     g("hrv_last_night_avg", 58, "ms");
+    g("hrv_weekly_avg", 60, "ms");
     g("hrv_status", "balanced");
     g("hrv_baseline", 44, "ms", { lowUpper: 44, balancedLow: 49, balancedUpper: 66 });
     g("total_calories", 2140, "kcal");
