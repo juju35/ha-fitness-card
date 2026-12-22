@@ -336,7 +336,10 @@ export const ftGroups = (hass, reg) => {
     const source = FT_SOURCES[e.platform];
     if (!source || !/^(sensor|binary_sensor)\./.test(id) || !hass.states[id]) continue;
     const own = reg?.[id];
-    const key = (!source.byDevice && own?.config_entry_id) || e.device_id || e.platform;
+    // An account can have several devices (the watch, the account, a pair of shoes): one source all the same.
+    const dev = hass.devices?.[e.device_id];
+    const entry = own?.config_entry_id ?? dev?.primary_config_entry ?? dev?.config_entries?.[0];
+    const key = (!source.byDevice && entry) || e.device_id || e.platform;
     if (!groups.has(key)) groups.set(key, { key, platform: e.platform, devices: [], found: [] });
     const g = groups.get(key);
     if (e.device_id && !g.devices.includes(e.device_id)) g.devices.push(e.device_id);
@@ -355,8 +358,9 @@ export const ftGroups = (hass, reg) => {
       }
       // Each candidate is a sensor or a sum; the ones the source has, by preference.
       const list = keys
-        .map((k) => (Array.isArray(k) ? k : [k]).map((x) => (Array.isArray(x) ? { id: find(x[0]), w: x[1] } : { id: find(x), w: 1 })).filter((x) => x.id))
-        .filter((l) => l.length);
+        .map((k) => (Array.isArray(k) ? k : [k]).map((x) => (Array.isArray(x) ? { id: find(x[0]), w: x[1] } : { id: find(x), w: 1 })))
+        // A sum with a part missing (a sensor left disabled) would be a wrong figure.
+        .filter((l) => l.every((x) => x.id));
       if (list.length) g.roles[role] = list;
     }
     delete g.found;
@@ -366,7 +370,7 @@ export const ftGroups = (hass, reg) => {
 
 // The sensors of a role now: the first candidate that has a value, else the first one. Told at each update, not once for
 // all: at start-up nothing has a value yet.
-const ftNow = (hass, list) => list.find((l) => l.some((x) => ftKnown(hass.states[x.id]))) ?? list[0];
+const ftNow = (hass, list) => list.find((l) => l.every((x) => ftKnown(hass.states[x.id]))) ?? list[0];
 
 const FT_ORDER = Object.keys(FT_SOURCES);
 
@@ -406,7 +410,8 @@ export const ftPick = (hass, groups, config) => {
     roles[role] = ids;
     from[role] = hass.entities?.[ids[0].id]?.platform ?? "";
   }
-  const dev = hass.devices?.[list[0]?.devices[0]];
+  const main = roles.score ?? roles.steps ?? roles.sleep;
+  const dev = hass.devices?.[(main && hass.entities?.[main[0].id]?.device_id) || list[0]?.devices[0]];
   return { roles, from, slots: list.find((g) => g.slots)?.slots ?? null, groups: list, name: list[0]?.platform === "ha_strava" ? FT_SOURCES.ha_strava.name : dev?.name_by_user || dev?.name || "" };
 };
 

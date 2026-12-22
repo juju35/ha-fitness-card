@@ -120,6 +120,24 @@ test("the week starts on Monday, or as the profile says", () => {
   assert.equal(ft.ftWeekStart(day(21) + HOUR, TZ), day(21));
 });
 
+test("an account over several devices is one source, named after the one that gives the figures", () => {
+  const h = home("garmin_connect", { gear: [1], total_steps: [100], last_synced: ["2026-12-22T18:00:00+00:00"] });
+  h.hass.devices = { g: { name: "Shoes", primary_config_entry: "e1" }, d: { name: "Watch", primary_config_entry: "e1" }, a: { name: "Account", config_entries: ["e1"] } };
+  h.hass.entities["sensor.x_gear"].device_id = "g";
+  h.hass.entities["sensor.x_last_synced"].device_id = "a";
+  const p = pick({ hass: h.hass, reg: null });
+  assert.deepEqual([p.name, ids(p, "steps"), ids(p, "sync")], ["Watch", ["sensor.x_total_steps"], ["sensor.x_last_synced"]]);
+});
+
+test("a sum with a part missing is left out", async () => {
+  assert.equal(pick(home("polar", { steps: [1], daily_activity_steps: [5], light_sleep: [4, "h"], deep_sleep: [1, "h"] })).roles.sleep, undefined);
+  const { hass } = makeHass("band");
+  const rem = Object.keys(hass.states).find((id) => id.includes("total_rem_sleep"));
+  const h = (await make("fitness-card", "band", { states: { ...hass.states, [rem]: { ...hass.states[rem], state: "unknown" } } })).html();
+  assert.doesNotMatch(h, /class="lgd"/);
+  assert.match(h, /Recovery 71/);
+});
+
 test("the week starts on any day of the profile; a day is told in the browser's zone too", () => {
   assert.equal(ft.ftWeekStart(Date.UTC(2026, 11, 22, 16), TZ, "friday"), ft.rcDayStart(Date.UTC(2026, 11, 18, 12), TZ));
   // Midnight of 21 December in Paris is still the 20th in New York.
@@ -210,6 +228,9 @@ test("metrics: the measures chosen, in their order; the unknown ones left out", 
   const all = labels((await make("fitness-card", "watch")).html());
   assert.deepEqual(labels((await make("fitness-card", "watch", { config: { metrics: [] } })).html()), all);
   assert.ok(!all.includes("Stress"), "an HRV: no stress by default");
+  const { hass } = makeHass("older");
+  const none = { ...hass.states, "sensor.watch_avg_stress_level": { ...hass.states["sensor.watch_avg_stress_level"], state: "-1" } };
+  assert.ok(!labels((await make("fitness-card", "older", { states: none })).html()).includes("Stress"));
 });
 
 test("a watch with fewer sensors: the stress, the goal told under the title, the goal of the intensity's attribute", async () => {

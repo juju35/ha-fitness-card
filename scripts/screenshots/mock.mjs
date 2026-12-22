@@ -98,7 +98,7 @@ const SCENES = {
     w("cycle_score_kilojoule", 9870, "kJ");
     w("sleep_score_sleep_performance_percentage", 88, "%");
     for (const [stage, h] of [["light_sleep", 3.7], ["slow_wave_sleep", 1.6], ["rem_sleep", 1.9]]) w(`sleep_score_stage_summary_total_${stage}_time_milli`, h * 36e5, "ms");
-    w("sleep_score_sleep_needed_baseline_milli", 7.75 * 36e5, "ms");
+    for (const [part, h] of [["baseline", 7.75], ["need_from_sleep_debt", 0.4], ["need_from_recent_strain", 0.3], ["need_from_recent_nap", -0.45]]) w(`sleep_score_sleep_needed_${part}_milli`, h * 36e5, "ms");
     put("whoop", "Band", "whoop_workout_overview", "cycling", undefined, { sport_name: "cycling", start: iso(22, 12.2), end: iso(22, 13.4) }, true);
     w("workout_score_distance_meter", 31200, "m");
     w("workout_score_average_heart_rate", 141, "bpm");
@@ -147,7 +147,7 @@ export const setup = (s) => {
     const when = new Date(NOW - 12e5).toISOString();
     states[id] = { entity_id: id, state: String(state), attributes: { friendly_name: `${device} ${key}`, unit_of_measurement: unit, ...attributes }, last_changed: when, last_updated: when };
     entities[id] = { entity_id: id, device_id: dev, platform, ...(uid ? {} : { translation_key: key }) };
-    devices[dev] = { id: dev, name: device };
+    devices[dev] = { id: dev, name: device, primary_config_entry: platform };
     registry.push({ entity_id: id, platform, device_id: dev, config_entry_id: platform, unique_id: uid ? `abc_${key}` : `abc-${registry.length}` });
   };
   SCENES[s.scene]({ put, series });

@@ -70,8 +70,8 @@ class FitnessCard extends ScCard {
   }
 
   // The unique ids tell the sensors of the integrations without translation keys (the mobile app, Strava…).
-  async _fetchIds(count) {
-    this._idsFor = count;
+  async _fetchIds(entities) {
+    this._idsFor = entities;
     const rows = await this._ask({ type: "config/entity_registry/list" });
     const mine = (rows || []).filter((r) => FT_SOURCES[r.platform]);
     this._ids = Object.fromEntries(mine.map((r) => [r.entity_id, { unique_id: r.unique_id, config_entry_id: r.config_entry_id }]));
@@ -101,8 +101,8 @@ class FitnessCard extends ScCard {
 
   _pick() {
     const h = this._hass;
-    const count = Object.keys(h.entities || {}).length;
-    if (h.callWS && this._idsFor !== count && ftNeedsIds(h)) this._fetchIds(count);
+    // Home Assistant gives a new object when an entity is added, renamed or enabled.
+    if (h.callWS && this._idsFor !== h.entities && ftNeedsIds(h)) this._fetchIds(h.entities);
     const groups = rcMemo((this._memo ||= {}), "groups", [h.entities, this._ids, Object.keys(h.states).length], () => ftGroups(h, this._ids ?? null));
     return ftPick(h, groups, this._config);
   }
@@ -117,8 +117,8 @@ class FitnessCard extends ScCard {
     const st = (role) => h.states[id(role)];
     // A role's value: its sensor's, or the weighted sum of its sensors.
     const val = (role, kind) => {
-      const list = (pick.roles[role] || []).map(({ id: e, w }) => [ftValue(h.states[e], kind), w]).filter(([v]) => v != null);
-      return list.length ? list.reduce((sum, [v, w]) => sum + v * w, 0) : null;
+      const list = (pick.roles[role] || []).map(({ id: e, w }) => [ftValue(h.states[e], kind), w]);
+      return list.length && list.every(([v]) => v != null) ? list.reduce((sum, [v, w]) => sum + v * w, 0) : null;
     };
     const about = FT_SOURCES[pick.from.score]?.score ?? (pick.roles.score ? { kind: "energy", live: false, low: 25, mid: 50 } : null);
     let score = null;
@@ -381,7 +381,8 @@ class FitnessCard extends ScCard {
     add("hrv", num("hrv"), "ms", hrv, { balanced: "green", unbalanced: "amber", low: "red", poor: "red" }[st("hrv_status")?.state] ?? "");
     // Read from the same beats as the HRV: shown by default on a watch without it.
     const stress = { calm: "green", balanced: "green", stressful: "amber", very_stressful: "red" }[st("stress_status")?.state] ?? "";
-    if (wanted.length || val("hrv") == null) add("stress", num("stress"), "/ 100", this._word(st("stress_status")), stress);
+    // Under 0, Garmin could not measure it.
+    if (val("stress") >= 0 && (wanted.length || val("hrv") == null)) add("stress", num("stress"), "/ 100", this._word(st("stress_status")), stress);
     const kcal = val("calories", "kcal");
     const active = val("active", "kcal");
     if (kcal) add("calories", this._fmt(kcal), "kcal", active == null ? "" : this._t("active_v", { v: this._fmt(active) }));
@@ -560,7 +561,7 @@ const ftSchema = (booleans) => (lang) => [
   { name: "steps_goal", selector: { number: { min: 1000, max: 50000, step: 500, mode: "box" } } },
   { name: "sleep_goal", selector: { number: { min: 4, max: 14, step: 0.25, mode: "box", unit_of_measurement: "h" } } },
   { name: "intensity_goal", selector: { number: { min: 5, max: 1500, step: 5, mode: "box", unit_of_measurement: "min" } } },
-  { name: "metrics", selector: { select: { multiple: true, mode: "dropdown", options: Object.entries(FT_METRICS).map(([value, key]) => ({ value, label: key ? rcT(FT_I18N, lang, key) : FT_NAMES[value] })) } } },
+  { name: "metrics", selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: Object.entries(FT_METRICS).map(([value, key]) => ({ value, label: key ? rcT(FT_I18N, lang, key) : FT_NAMES[value] })) } } },
   { name: "navigation_path", selector: { navigation: {} } },
   ...rcBooleans("show_title", "show_subtitle", "illustration", "show_energy", "show_measures", "show_activities", "show_route", "show_week", "animations", ...booleans),
   {
