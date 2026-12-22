@@ -7,6 +7,10 @@
 - **Stress**: Garmin's average of the day and its level, shown by default on a watch without an HRV.
 - **Sets and reps** of a strength workout in the latest activities.
 - **The week of each ring**: tap the steps, the intensity or the sleep. With the **days in a row** at the goal and the average against the week before.
+- **The activities on the energy curve**, next to the night.
+- **Why this readiness**: the parts of Garmin's score, the weakest one first in the summary; and the **usual range of the HRV** under its figure.
+- **The levels of the brands**: high and at its best on top of good, on Garmin's and Oura's own thresholds. Under 51, a Body Battery now reads as low.
+- The share of each heart rate zone is written under the bar.
 - **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max, the stress…
 - The rings **fill up to their values** when the card comes into view, with a **second lap** beyond the goal.
 - `steps_goal`, `sleep_goal` and `intensity_goal` take an **entity** too, like an `input_number`.

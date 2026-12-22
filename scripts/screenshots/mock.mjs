@@ -50,7 +50,7 @@ const SCENES = {
     series.history["sensor.watch_body_battery_most_recent"] = curve(energy);
     g("body_battery_charged", 69, "%");
     g("body_battery_drained", 52, "%");
-    g("training_readiness", ready, "%");
+    g("training_readiness", ready, "%", { sleepScoreFactorPercent: 82, recoveryTimeFactorPercent: ready < 50 ? 21 : 68, hrvFactorPercent: 91, acwrFactorPercent: ready < 50 ? 34 : 47, sleepHistoryFactorPercent: 74, stressHistoryFactorPercent: 80 });
     g("training_status", status);
     g("recovery_time", 14, "h");
     g("total_steps", steps, "steps");
@@ -67,6 +67,7 @@ const SCENES = {
     g("vo2_max", 47);
     g("hrv_last_night_avg", 58, "ms");
     g("hrv_status", "balanced");
+    g("hrv_baseline", 44, "ms", { lowUpper: 44, balancedLow: 49, balancedUpper: 66 });
     g("total_calories", 2140, "kcal");
     g("active_calories", 612, "kcal");
     g("total_distance", 6400, "m");

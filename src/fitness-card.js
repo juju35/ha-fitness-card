@@ -22,7 +22,7 @@ const FT_LATEST = 5;
 
 // ── Header ───────────────────────────────────────────────────────────────────
 // A mountain trail and a runner, whose shirt has the colour of the status; still when nothing was synced.
-const FT_SHIRT = { green: "#1f9d57", amber: "#e08a1e", red: "#d64545", blue: "#2f6fc4", grey: "#8a93a3" };
+const FT_SHIRT = { green: "#1f9d57", amber: "#e08a1e", red: "#d64545", blue: "#2f6fc4", violet: "#7452c8", grey: "#8a93a3" };
 const ftScene = (tone, night, animate) => {
   const c = night
     ? { sky: ["#17213a", "#243252"], sun: "#f3efd9", far: "#33456a", near: "#283a5a", snow: "#aebdd6", hill: "#1f3a44", path: "#6b6250", flag: "#8c4536", wood: "#4d3a2e", leg: "#7485ad", back: "#5b6b90", ground: ["#2c5240", "#1f3d30"] }
@@ -46,7 +46,13 @@ const ftScene = (tone, night, animate) => {
   return { svg, sky: c.sky, ground: c.ground };
 };
 
-const FT_TONE = { good: "green", middling: "amber", low: "red", goal: "blue", active: "green", stale: "grey", none: "grey" };
+// Garmin's own levels.
+const FT_ENERGY = { kind: "energy", low: 26, mid: 51, high: 76 };
+const FT_READY = { kind: "readiness", low: 25, mid: 50, high: 75, prime: 95 };
+// What makes Garmin's readiness, by the attributes of its sensor: each out of 100.
+const FT_FACTORS = { sleepScoreFactorPercent: "sleep", recoveryTimeFactorPercent: "t_recovery", hrvFactorPercent: "hrv", acwrFactorPercent: "load", sleepHistoryFactorPercent: "sleep_past", stressHistoryFactorPercent: "stress" };
+const FT_LEVEL_TONES = ["red", "amber", "green", "blue", "violet"];
+const FT_TONE = { prime: "violet", high: "blue", good: "green", middling: "amber", low: "red", goal: "blue", active: "green", stale: "grey", none: "grey" };
 // The measures whose name is the same everywhere.
 const FT_NAMES = { vo2: "VO₂ max", pai: "PAI", ftp: "FTP" };
 // The measures `metrics` chooses from, with their labels, in the order of the card by default.
@@ -136,10 +142,10 @@ class FitnessCard extends ScCard {
       const list = (pick.roles[role] || []).map(({ id: e, w }) => [ftValue(h.states[e], kind) && daily && past(e) ? 0 : ftValue(h.states[e], kind), w]);
       return list.length && list.every(([v]) => v != null) ? list.reduce((sum, [v, w]) => sum + v * w, 0) : null;
     };
-    const about = FT_SOURCES[pick.from.score]?.score ?? (pick.roles.score ? { kind: "energy", live: false, low: 25, mid: 50 } : null);
+    const about = FT_SOURCES[pick.from.score]?.score ?? (pick.roles.score ? { ...FT_ENERGY, live: false } : null);
     let score = null;
     if (about && val("score") != null) score = { ...about, v: val("score"), id: id("score") };
-    else if (val("readiness") != null) score = { kind: "readiness", live: false, low: 25, mid: 50, v: val("readiness"), id: id("readiness") };
+    else if (val("readiness") != null) score = { ...FT_READY, live: false, v: val("readiness"), id: id("readiness") };
     const ids = [...new Set([...(pick.roles.steps || []), ...(pick.roles.intensity || [])].map((x) => x.id).concat(score && !score.live ? [score.id] : []))];
     const nights = (pick.roles.sleep || []).map((x) => x.id);
     const key = JSON.stringify([ids, nights, score?.id]);
@@ -147,14 +153,19 @@ class FitnessCard extends ScCard {
     const data = this._data?.key === key ? this._data : { days: {}, nights: {}, curve: [] };
 
     const rings = [this._stepsRing(pick, st, val, id), this._intensityRing(pick, val, id, data, now, tz), this._sleepRing(st, val, id)].filter(Boolean);
-    const acts = this._config.show_activities === false ? [] : ftActivities(h, pick).slice(0, FT_LATEST);
+    const known = ftActivities(h, pick);
+    const acts = this._config.show_activities === false ? [] : known.slice(0, FT_LATEST);
+    // The activities of the last 24 hours, marked on the curve of the energy.
+    const recent = known.filter((a) => a.start > now - FT_DAY && a.start < now && a.seconds > 0).reverse();
     const sync = ftTime(st("sync")?.state);
     const steps = rings.find((r) => r.k === "steps");
-    const m = { name: pick.name, score, rings, acts, energy: { charged: val("charged"), drained: val("drained"), bed: ftTime(st("bedtime")?.state), wake: ftTime(st("wake")?.state), curve: data.curve, days: score && !score.live ? this._trend(data.days[score.id], score, now, tz) : [] } };
+    const m = { name: pick.name, score, rings, acts, energy: { charged: val("charged"), drained: val("drained"), bed: ftTime(st("bedtime")?.state), wake: ftTime(st("wake")?.state), curve: data.curve, acts: recent, days: score && !score.live ? this._trend(data.days[score.id], score, now, tz) : [] } };
     const weeks = this._config.show_week === false ? [] : rings.map((r) => this._week(pick, r, data, now, tz)).filter(Boolean);
     for (const r of rings) r.week = weeks.some((w) => w.k === r.k);
     m.week = weeks.find((w) => w.k === this._ringOf) ?? weeks[0] ?? null;
     m.trend = this._month?.rows ? this._month : null;
+    const why = val("readiness") == null || this._config.show_energy === false ? [] : Object.entries(FT_FACTORS).map(([k, label]) => ({ label, v: st("readiness").attributes[k] })).filter((f) => Number.isFinite(f.v));
+    m.why = why.length > 1 ? { v: val("readiness"), list: why } : null;
     m.tiles = this._config.show_measures === false ? [] : this._tiles(st, val, id);
     const plan = st("planned");
     m.planned = plan && !["unknown", "unavailable", ""].includes(plan.state) ? { id: id("planned"), name: plan.state, sport: plan.attributes.sportTypeKey, text: plan.attributes.steps_summary } : null;
@@ -162,18 +173,17 @@ class FitnessCard extends ScCard {
     m.route = this._config.show_route && acts[0] && open ? this._routeOf(st("route"), acts[0]) : "";
 
     // The status: nothing recent, a low or middling score, the goal reached, a good score, else the day under way.
-    // With an energy and a readiness, the lower of the two: rested legs do not make up for a bad night.
+    // With an energy and a readiness: the lower of the two when one is low, else the readiness.
     const ready = val("readiness");
-    const rank = (v, low, mid) => (v < low ? 0 : v < mid ? 1 : 2);
-    const both = [score && { kind: score.kind, n: rank(score.v, score.low, score.mid) }, ready != null && { kind: "readiness", n: rank(ready, 25, 50) }].filter(Boolean);
-    const worst = both.length ? both.reduce((a, b) => (b.n < a.n || (b.n === a.n && b.n === 2) ? b : a)) : null;
-    const level = worst && ["low", "middling", "good"][worst.n];
+    const both = [score && { kind: score.kind, n: ftLevel(score.v, score) }, ready != null && { kind: "readiness", n: ftLevel(ready, FT_READY) }].filter(Boolean);
+    const worst = both.length ? both.reduce((a, b) => (b.n < a.n || a.n > 1 ? b : a)) : null;
+    const level = worst && FT_LEVELS[worst.n];
     const reached = steps && steps.f >= 1;
     if (sync && now - sync > FT_STALE) m.state = "stale";
-    else if (level && level !== "good") m.state = level;
+    else if (worst?.n < 2) m.state = level;
     else if (reached) m.state = "goal";
     else m.state = level || (rings.length || acts.length || m.tiles.length ? "active" : "none");
-    m.pill = this._t(["good", "middling", "low"].includes(m.state) ? `st_${worst.kind === "energy" ? "e" : "r"}_${m.state}` : `st_${m.state}`);
+    m.pill = this._t(FT_LEVELS.includes(m.state) ? `st_${worst.kind === "energy" ? "e" : "r"}_${m.state}` : `st_${m.state}`);
     m.sub = this._subOf(m, steps, sync, ready ?? (score?.kind !== "energy" ? score?.v : null), st("status"), pick, now);
     if (m.state === "none") m.hint = this._t("no_data");
     return m;
@@ -194,8 +204,11 @@ class FitnessCard extends ScCard {
   _word(st) {
     if (!st || ["unknown", "unavailable", "", "no_status"].includes(st.state)) return "";
     const text = this._hass.formatEntityState?.(st) ?? st.state;
-    const tidy = String(text).replace(/_/g, " ");
-    return tidy.charAt(0).toUpperCase() + tidy.slice(1);
+    return this._sentence(String(text).replace(/_/g, " "));
+  }
+
+  _sentence(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
   // The card's own goal: a number, or an entity's value (an input_number an automation can move).
@@ -360,7 +373,7 @@ class FitnessCard extends ScCard {
 
   // The figure in the middle: the score, else the share of the steps (or of the first goal there is).
   _middle(m) {
-    if (m.score) return { v: this._fmt(m.score.v), text: this._t(`t_${m.score.kind}`), tone: m.score.v < m.score.low ? "red" : m.score.v < m.score.mid ? "amber" : "green", icon: true };
+    if (m.score) return { v: this._fmt(m.score.v), text: this._t(`t_${m.score.kind}`), tone: FT_LEVEL_TONES[ftLevel(m.score.v, m.score)], icon: true };
     const r = m.rings[0];
     return { v: `${this._fmt(r.f * 100)} %`, text: this._t(r.k), tone: FT_RING[r.k] };
   }
@@ -435,6 +448,16 @@ class FitnessCard extends ScCard {
     return `<div class="box">${this._fold("energy", `${this._t(`t_${m.score.kind}`)} · ${this._t(live ? "last_24h" : "last_14d")}`, signed, () => (live ? this._curve(m) : this._scores(m)))}</div>`;
   }
 
+  // What the readiness is made of, folded: its weakest part in the summary.
+  _factors(m) {
+    if (!m.why) return "";
+    const tone = (v) => FT_LEVEL_TONES[Math.min(2, ftLevel(v, FT_READY))];
+    const part = (f) => `${this._fmt(f.v)} %`;
+    const low = m.why.list.reduce((a, b) => (b.v < a.v ? b : a));
+    const rows = () => `<div class="fr">${m.why.list.map((f) => `<span class="fl">${rcEsc(this._t(f.label))}</span><span class="fb t-${tone(f.v)}"><i style="width:${Math.max(2, Math.min(100, f.v)).toFixed(0)}%"></i></span><span class="fv">${rcEsc(part(f))}</span>`).join("")}</div>`;
+    return `<div class="box">${this._fold("why", `${this._t("t_readiness")} · ${this._fmt(m.why.v)}`, `${this._t(low.label)} ${part(low)}`, rows)}</div>`;
+  }
+
   _curve(m) {
     const now = Date.now();
     const X = (t) => ((t - (now - FT_DAY)) / FT_DAY) * 326;
@@ -443,18 +466,20 @@ class FitnessCard extends ScCard {
     pts.push([326, Y(m.score.v)]);
     const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
     const { bed, wake } = m.energy;
-    const night = bed && wake > bed && wake > now - FT_DAY ? `<rect class="nt" x="${Math.max(0, X(bed)).toFixed(1)}" y="4" width="${(X(wake) - Math.max(0, X(bed))).toFixed(1)}" height="68"/><text class="nl" x="${((X(wake) + Math.max(0, X(bed))) / 2).toFixed(1)}" y="16" text-anchor="middle">${rcEsc(this._t("asleep"))}</text>` : "";
+    const night = bed && wake > bed && wake > now - FT_DAY ? `<rect class="nt" x="${Math.max(0, X(bed)).toFixed(1)}" y="4" width="${(X(wake) - Math.max(0, X(bed))).toFixed(1)}" height="68"/>` : "";
+    // Each activity in cyan, told under the curve: a band alone would not say which one drained so much.
+    const done = m.energy.acts.map((a) => `<rect class="ac t-cyan" x="${X(a.start).toFixed(1)}" y="4" width="${Math.max(3, (a.seconds * 1000 * 326) / FT_DAY).toFixed(1)}" height="68"/>`).join("");
+    const told = [night && `<span class="t-violet"><i></i>${rcEsc(this._sentence(this._t("asleep")))}</span>`, ...m.energy.acts.slice(-3).map((a) => `<span class="t-cyan"><i></i>${rcEsc(`${this._actName(a)} · ${this._clock(a.start)}`)}</span>`)].filter(Boolean).join("");
     const ticks = [0.25, 0.5, 0.75].map((f) => `<text x="${326 * f}" y="88" text-anchor="middle">${rcEsc(this._clock(now - FT_DAY * (1 - f)))}</text>`).join("");
-    return `<svg class="cv t-${this._middle(m).tone}" viewBox="0 0 336 92" role="img" aria-label="${rcEsc(this._t("last_24h"))}">${night}<path class="gd" d="M0 72H336M0 39H336"/><path class="ar" d="${line}V72H${pts[0][0].toFixed(1)}Z"/><path class="ln" d="${line}"/><circle cx="326" cy="${pts.at(-1)[1].toFixed(1)}" r="4.500"/><text x="0" y="88">${rcEsc(this._clock(now - FT_DAY))}</text>${ticks}<text x="336" y="88" text-anchor="end">${rcEsc(this._t("now"))}</text></svg>`;
+    return `<svg class="cv t-${this._middle(m).tone}" viewBox="0 0 336 92" role="img" aria-label="${rcEsc(this._t("last_24h"))}">${night}${done}<path class="gd" d="M0 72H336M0 39H336"/><path class="ar" d="${line}V72H${pts[0][0].toFixed(1)}Z"/><path class="ln" d="${line}"/><circle cx="326" cy="${pts.at(-1)[1].toFixed(1)}" r="4.500"/><text x="0" y="88">${rcEsc(this._clock(now - FT_DAY))}</text>${ticks}<text x="336" y="88" text-anchor="end">${rcEsc(this._t("now"))}</text></svg>${told ? `<div class="key">${told}</div>` : ""}`;
   }
 
   _scores(m) {
-    const { low, mid } = m.score;
     const bars = m.energy.days
       .map((v, i) => {
         if (v == null) return "";
         const h = Math.max(3, Math.min(100, v) * 0.66);
-        return `<rect class="t-${v < low ? "red" : v < mid ? "amber" : "green"}${i === FT_TREND - 1 ? " on" : ""}" x="${(i * 24 + 3).toFixed(0)}" y="${(72 - h).toFixed(1)}" width="18" height="${h.toFixed(1)}" rx="3"/>`;
+        return `<rect class="t-${FT_LEVEL_TONES[ftLevel(v, m.score)]}${i === FT_TREND - 1 ? " on" : ""}" x="${(i * 24 + 3).toFixed(0)}" y="${(72 - h).toFixed(1)}" width="18" height="${h.toFixed(1)}" rx="3"/>`;
       })
       .join("");
     return `<svg class="cv bs" viewBox="0 0 336 92" role="img" aria-label="${rcEsc(this._t("last_14d"))}">${bars}<path class="gd" d="M0 72H336"/><text x="336" y="88" text-anchor="end">${rcEsc(this._t("today"))}</text></svg>`;
@@ -464,12 +489,16 @@ class FitnessCard extends ScCard {
   _tiles(st, val, id) {
     const out = [];
     const wanted = [this._config.metrics ?? []].flat();
-    const add = (role, value, unit = "", line = "", tone = "") => value != null && out.push({ role, id: id(role), label: FT_METRICS[role] ? this._t(FT_METRICS[role]) : FT_NAMES[role], value, unit, line, tone });
+    const add = (role, value, unit = "", line = "", tone = "") => value != null && out.push({ role, id: id(role), range: null, label: FT_METRICS[role] ? this._t(FT_METRICS[role]) : FT_NAMES[role], value, unit, line, tone });
     const num = (role, digits = 0) => (val(role) == null ? null : this._fmt(val(role), digits));
     add("rhr", num("rhr"), "bpm", val("rhr_avg") == null ? "" : this._t("avg7", { v: num("rhr_avg") }));
     add("vo2", num("vo2"));
-    const hrv = this._word(st("hrv_status"));
+    // The usual range of the HRV: a figure alone does not tell whether it is good.
+    const { balancedLow: lo, balancedUpper: hi } = st("hrv_range")?.attributes ?? {};
+    const usual = val("hrv") != null && lo > 0 && hi > lo ? { lo, hi, at: Math.max(0, Math.min(1, (val("hrv") - 2 * lo + hi) / (3 * (hi - lo)))) } : null;
+    const hrv = [this._word(st("hrv_status")), usual && `${this._fmt(lo)}–${this._fmt(hi)}`].filter(Boolean).join(" · ");
     add("hrv", num("hrv"), "ms", hrv, { balanced: "green", unbalanced: "amber", low: "red", poor: "red" }[st("hrv_status")?.state] ?? "");
+    if (usual) out.at(-1).range = usual;
     // Read from the same beats as the HRV: shown by default on a watch without it.
     const stress = { calm: "green", balanced: "green", stressful: "amber", very_stressful: "red" }[st("stress_status")?.state] ?? "";
     // Under 0, Garmin could not measure it.
@@ -507,7 +536,7 @@ class FitnessCard extends ScCard {
 
   _measures(m) {
     if (!m.tiles.length) return "";
-    const cells = m.tiles.map((x) => `<button class="sb${m.trend?.role === x.role ? " on" : ""}" ${FT_TRENDS.has(x.role) ? `data-trend="${x.role}" aria-expanded="${m.trend?.role === x.role}"` : ""} data-more="${rcEsc(x.id)}" data-k="m-${x.role}"><span class="sl">${rcEsc(x.label)}</span><span class="sv">${rcEsc(x.value)}${x.unit ? ` <small>${rcEsc(x.unit)}</small>` : ""}</span>${x.line ? `<span class="ss${x.tone ? ` t-${x.tone} tn` : ""}">${rcEsc(x.line)}</span>` : ""}</button>`);
+    const cells = m.tiles.map((x) => `<button class="sb${m.trend?.role === x.role ? " on" : ""}" ${FT_TRENDS.has(x.role) ? `data-trend="${x.role}" aria-expanded="${m.trend?.role === x.role}"` : ""} data-more="${rcEsc(x.id)}" data-k="m-${x.role}"><span class="sl">${rcEsc(x.label)}</span><span class="sv">${rcEsc(x.value)}${x.unit ? ` <small>${rcEsc(x.unit)}</small>` : ""}</span>${x.line ? `<span class="ss${x.tone ? ` t-${x.tone} tn` : ""}">${rcEsc(x.line)}</span>` : ""}${x.range ? `<span class="rg" aria-hidden="true"><i style="left:${(x.range.at * 100).toFixed(1)}%"></i></span>` : ""}</button>`);
     return `<div class="g3${m.tiles.length % 3 === 1 ? " two" : ""}">${cells.join("")}</div>${this._monthChart(m)}`;
   }
 
@@ -608,7 +637,7 @@ class FitnessCard extends ScCard {
     const cells = [far && [far.join(" "), "distance"], a.seconds && [this._span(a.seconds), "time"], a.hr && [`${this._fmt(a.hr)} bpm`, "avg_hr"], a.climb && [this._miles() ? `${this._fmt(a.climb / 0.3048)} ft` : `${this._fmt(a.climb)} m`, "climb"], a.effect && [this._fmt(a.effect, 1), "effect"], a.sets && [this._fmt(a.sets), "sets"], a.reps && [this._fmt(a.reps), "reps"]].filter(Boolean);
     const when = a.start ? `${this._dayName(a.start)}, ${this._clock(a.start)}` : "";
     const sum = a.zones?.reduce((x, y) => x + y, 0);
-    const zones = sum ? `<div class="zn" role="img" aria-label="${rcEsc(this._t("zones"))}">${a.zones.map((z, i) => (z > 0 ? `<i class="z${i + 1}" style="flex:${((z / sum) * 100).toFixed(1)}" title="Z${i + 1} · ${rcEsc(`${this._fmt((z / sum) * 100)} %`)}"></i>` : "")).join("")}</div>` : "";
+    const zones = sum ? `<div class="zn" role="img" aria-label="${rcEsc(this._t("zones"))}">${a.zones.map((z, i) => (z > 0 ? `<i class="z${i + 1}" style="flex:${((z / sum) * 100).toFixed(1)}"></i>` : "")).join("")}</div><div class="key">${a.zones.map((z, i) => (z > 0 ? `<span><i class="z${i + 1}"></i>Z${i + 1} ${rcEsc(this._fmt((z / sum) * 100))} %</span>` : "")).join("")}</div>` : "";
     const map = route ? `<svg class="rt" viewBox="0 0 112 84" role="img" aria-label="${rcEsc(this._t("route"))}"><path d="${route}"/></svg>` : "";
     return `<div class="ct col"><div class="rw">${this._head(a, when, this._rateHtml(a))}</div><div class="rw">${map}<div class="fg">${cells.map(([v, k]) => `<span><b>${rcEsc(v)}</b><span class="mut">${rcEsc(this._t(k))}</span></span>`).join("")}</div></div>${zones}</div>`;
   }
@@ -646,7 +675,7 @@ class FitnessCard extends ScCard {
   }
 
   _body(m) {
-    return this._dial(m) + this._energy(m) + this._measures(m) + this._activities(m) + this._weekChart(m);
+    return this._dial(m) + this._energy(m) + this._factors(m) + this._measures(m) + this._activities(m) + this._weekChart(m);
   }
 
   static styles = `${ScCard.styles}
@@ -684,8 +713,18 @@ class FitnessCard extends ScCard {
     .cv .ar { fill: var(--t); opacity: .14; }
     .cv circle { fill: var(--t); }
     .cv .nt { fill: #7452c8; opacity: .14; }
-    .cv .nl { fill: color-mix(in srgb, #7452c8 70%, var(--primary-text-color)); }
+    .cv .ac { fill: var(--t); opacity: .4; }
+    .key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 11px; color: var(--secondary-text-color); }
+    .key span { display: inline-flex; align-items: center; gap: 5px; } .key i { width: 8px; height: 8px; border-radius: 50%; background: var(--t); }
+    .key .z1 { background: #8a93a3; } .key .z2 { background: #2f6fc4; } .key .z3 { background: #2f9e44; } .key .z4 { background: #d9730d; } .key .z5 { background: #c92a2a; }
+    .rw + .zn + .key { margin-top: -4px; }
     .bs rect { fill: var(--t); opacity: .5; } .bs rect.on { opacity: 1; }
+    .fr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px 10px; margin-top: 8px; font-size: 12px; }
+    .fl { color: var(--secondary-text-color); } .fv { font-weight: 600; text-align: right; color: var(--primary-text-color); }
+    .fb { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); } .fb i { display: block; height: 100%; border-radius: 3px; background: var(--t); }
+    /* The usual range: the middle third, in green. */
+    .rg { position: relative; height: 5px; margin: 5px 4px 2px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--primary-text-color) 14%, transparent) 33%, #2f9e44 33% 67%, color-mix(in srgb, var(--primary-text-color) 14%, transparent) 67%); }
+    .rg i { position: absolute; top: -2px; width: 9px; height: 9px; margin-left: -4.5px; box-sizing: border-box; border-radius: 50%; background: var(--primary-text-color); border: 1.5px solid var(--secondary-background-color, #fff); }
     .gd { fill: none; stroke: color-mix(in srgb, var(--primary-text-color) 18%, transparent); stroke-dasharray: 2 3; }
     button.sb { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
     .sb .ss { font-size: 12px; }

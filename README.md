@@ -46,12 +46,14 @@ An illustrated Lovelace card for **your fitness**: the energy you have left, the
 ## Features
 
 - **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring. Beyond a goal, a **second lap** starts
-- **Your energy over the day**, folded: its curve over 24 hours with the night behind; for a score given once a day, its last two weeks
+- **Your energy over the day**, folded: its curve over 24 hours, with the **night and the activities** marked on it; for a score given once a day, its last two weeks
+- **Why this readiness**, folded: its parts (sleep, recovery, HRV, load, stress), the weakest one in the summary (Garmin)
+- **The usual range of the HRV** under its figure (Garmin)
 - **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, stress, recovery time, strain, training load; **choose them and their order**
-- **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect, sets and reps, and **time in each heart rate zone**; the workout planned today when there is one
+- **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect, sets and reps, and **time in each heart rate zone**, with their share; the workout planned today when there is one
 - **The week of each ring**: tap the steps, the intensity or the sleep for its last seven days, the days on goal and **in a row**, and the average against the week before
 - **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max or the stress for its trend
-- **Status**: ready, take it easy, rest, high or low energy, goal reached, not synced
+- **Status**: from rest to at your best, on the levels of the brand; high or low energy, goal reached, not synced
 - **Illustrated header**: a **runner on a mountain trail**, by day or by night, whose shirt takes the colour of the status
 - **No set-up**: 15 integrations recognised, whatever the language of the entities; **mix several devices** (the watch for the sleep, the phone for the steps)
 - **Mini card**: the header and its gauge; the zoom button opens the full card in place
@@ -159,7 +161,7 @@ type: custom:fitness-mini-card
 | `intensity_period` | string | by tracker | Both, YAML only: `week` or `day`, what the intensity goal counts over |
 | `show_title` | boolean | `true` | Both: show the title |
 | `show_subtitle` | boolean | `true` | Both: the line under the title |
-| `show_energy` | boolean | `true` | Both: the curve of the score |
+| `show_energy` | boolean | `true` | Both: the curve of the score and the parts of the readiness |
 | `show_measures` | boolean | `true` | Both: the measures |
 | `metrics` | list | all the tracker gives | Both: the measures to show, in this order: [their names](#entities) |
 | `show_activities` | boolean | `true` | Both: the activities |
@@ -182,7 +184,7 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | `steps`, `intensity`, `sleep` | The three rings; `steps_goal`, `intensity_goal` and `sleep_goal` their goals, `sleep_score` the score of the night |
 | `bedtime`, `wake`, `charged`, `drained` | The night behind the curve, and what the day charged and drained |
 | `rhr`, `vo2`, `hrv`, `stress`, `calories`, `active`, `distance`, `recovery`, `strain`, `load`, `pai`, `form`, `stand`, `level`, `ftp`, `streak`, `total` | The measures, by the name `metrics` takes. The stress is shown by default on a watch without an HRV, the active calories under the total ones |
-| `rhr_avg`, `hrv_status`, `stress_status`, `floors`, `stand_goal` | The line under a measure |
+| `rhr_avg`, `hrv_status`, `hrv_range` (its `balancedLow` and `balancedUpper` attributes), `stress_status`, `floors`, `stand_goal` | The line under a measure |
 | `sync` | The last sync: over 26 hours ago, the status is *Not synced* |
 
 ### Status
@@ -190,12 +192,18 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | Status | When |
 |---|---|
 | Not synced | The last sync is over 26 hours old |
-| Low energy / Rest | The score, or Garmin's readiness, is low: under 25 (34 for WHOOP, Suunto, Ultrahuman and Intervals.icu, 60 for Oura) |
-| Steady / Take it easy | One of them is middling: under 50 (67, 70 for Oura) |
+| Drained, Low energy / Rest, Take it easy | The score, or Garmin's readiness, is low: see the levels below |
 | Goal reached | The steps goal is reached |
-| High energy / Ready | The score is good |
+| Steady, High energy / Ready, In good shape, At your best | The score is good, the words of the readiness first |
 | On the move | A tracker without a score, the goal not reached yet |
 | No data | The sensors have no value |
+
+| Level from | Red | Amber | Green | Blue | Violet |
+|---|---|---|---|---|---|
+| Garmin's Body Battery | 0 | 26 | 51 | 76 | |
+| Garmin's readiness | 0 | 25 | 50 | 75 | 95 |
+| Oura | 0 | 60 | 70 | 85 | |
+| WHOOP, Suunto, Ultrahuman, Intervals.icu | 0 | 34 | 67 | | |
 
 ## Screenshots
 
@@ -209,10 +217,10 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone.png" alt="A phone" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="300"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone-dark.png" alt="A phone, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
-| Energy of the day | Latest activities, with the route |
-|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy.png" alt="Energy of the day" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities.png" alt="Latest activities, with the route" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy-dark.png" alt="Energy of the day, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities-dark.png" alt="Latest activities, with the route, dark" width="400"> |
+| Energy of the day | Why this readiness | Latest activities, with the route |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy.png" alt="Energy of the day" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-readiness.png" alt="Why this readiness" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities.png" alt="Latest activities, with the route" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy-dark.png" alt="Energy of the day, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-readiness-dark.png" alt="Why this readiness, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities-dark.png" alt="Latest activities, with the route, dark" width="400"> |
 
 | The week of a ring | 30 days of a measure |
 |---|---|

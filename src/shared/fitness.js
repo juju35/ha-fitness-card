@@ -13,6 +13,10 @@ const FT_METERS = { m: 1, km: 1000, mi: 1609.344, ft: 0.3048, yd: 0.9144, cm: 0.
 const FT_KCAL = { kcal: 1, Cal: 1, cal: 0.001, kJ: 1 / 4.184, MJ: 1000 / 4.184, J: 1 / 4184, Wh: 0.860421, kWh: 860.421 };
 const FT_UNITS = { minutes: FT_MINUTES, meters: FT_METERS, kcal: FT_KCAL };
 
+// The level of a score, from 0 (low) to 4 (at its best).
+export const FT_LEVELS = ["low", "middling", "good", "high", "prime"];
+export const ftLevel = (v, { low, mid, high = 101, prime = 101 }) => [low, mid, high, prime].filter((x) => v >= x).length;
+
 // How many of `kind` one unit of a sensor is (1 without a unit the card knows).
 export const ftFactor = (st, kind) => FT_UNITS[kind]?.[String(st?.attributes?.unit_of_measurement ?? "").trim()] ?? 1;
 
@@ -33,13 +37,13 @@ export const ftTime = (v) => {
 // preference. A sensor is told by its translation key or, for the integrations without one, by the end of its unique id
 // (or a regular expression on it): neither depends on the language nor on the name given to the entity.
 // A role holding a list of lists adds the sensors up; `[key, weight]` counts one more than once.
-// `score`: the figure in the middle of the dial, out of 100, its name (`kind`) and the levels under which it is low and
-// middling; `live`: it moves through the day (a curve over 24 h), otherwise it is a figure of the morning.
+// `score`: the figure in the middle of the dial, out of 100, its name (`kind`), the levels under which it is low and
+// middling, and from which it is high or at its best, as the brand tells them; `live`: it moves through the day (a curve over 24 h), otherwise it is a figure of the morning.
 // `period`: the intensity minutes count over the week (their usual goal is 150) or over the day (30).
 export const FT_SOURCES = {
   garmin_connect: {
     name: "Garmin Connect",
-    score: { kind: "energy", live: true, low: 25, mid: 50 },
+    score: { kind: "energy", live: true, low: 26, mid: 51, high: 76 },
     roles: {
       score: ["body_battery_most_recent"],
       charged: ["body_battery_charged"],
@@ -61,6 +65,7 @@ export const FT_SOURCES = {
       vo2: ["vo2_max", "vo2_max_cycling"],
       hrv: ["hrv_last_night_avg", "hrv_weekly_avg"],
       hrv_status: ["hrv_status"],
+      hrv_range: ["hrv_baseline"],
       stress: ["avg_stress_level"],
       stress_status: ["stress_qualifier"],
       calories: ["total_calories"],
@@ -99,7 +104,7 @@ export const FT_SOURCES = {
   },
   oura: {
     name: "Oura",
-    score: { kind: "readiness", low: 60, mid: 70 },
+    score: { kind: "readiness", low: 60, mid: 70, high: 85 },
     roles: {
       score: ["readiness_score"],
       steps: ["steps"],

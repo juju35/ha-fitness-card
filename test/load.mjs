@@ -110,7 +110,7 @@ export const load = ({ now } = {}) => {
   const code = [read("shared"), ...cards.map((c) => `{\n${read(c)}}\n`)].join("\n");
   return vm.runInContext(
     `${code}
-    ({ RcCard, RC_I18N, FT_I18N, rcLang, ftValue, ftTime, ftGroups, ftPick, ftDays, ftWeekStart, ftActivities, ftSport, ftDecode, ftRoute, rcDayStart, rcWall, customElements, window,
+    ({ RcCard, RC_I18N, FT_I18N, rcLang, FT_SOURCES, ftLevel, ftValue, ftTime, ftGroups, ftPick, ftDays, ftWeekStart, ftActivities, ftSport, ftDecode, ftRoute, rcDayStart, rcWall, customElements, window,
        cards: Object.fromEntries(${JSON.stringify([...cards, "fitness-mini-card"])}.map((t) => [t, customElements.get(t)])) })`,
     ctx,
   );

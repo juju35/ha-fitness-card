@@ -289,7 +289,7 @@ test("a watch: three rings, the week's intensity, the energy folded, then its cu
   assert.deepEqual(hass.ws.map((m) => m.type).sort(), ["history/history_during_period", "recorder/statistics_during_period", "recorder/statistics_during_period"]);
   card._open.add("energy");
   card._redraw();
-  assert.match(html(), /class="cv[\s\S]*class="nt"/);
+  assert.match(html(), /class="cv[\s\S]*class="nt"[\s\S]*class="ac t-cyan"[\s\S]*Asleep[\s\S]*Morning trail run · 07:36/);
 });
 
 test("the activities open in place of the week; the route only when asked for", async () => {
@@ -298,7 +298,7 @@ test("the activities open in place of the week; the route only when asked for", 
   card._redraw();
   assert.match(html(), /Evening swim/);
   assert.match(html(), /Sets: 18 · Reps: 180/);
-  assert.match(html(), /class="z5"/);
+  assert.match(html(), /class="z5"><\/i>Z5 4 %/);
   assert.doesNotMatch(html(), /class="wk"|class="rt"/);
   const asked = await make("fitness-card", "watch", { config: { show_route: true } });
   asked.card._open.add("acts");
@@ -323,10 +323,34 @@ test("a watch with fewer sensors: the stress, the goal told under the title, the
   const minutes = states["sensor.watch_total_intensity_minutes"];
   states[minutes.entity_id] = { ...minutes, attributes: { ...minutes.attributes, goal: 200 } };
   const h = (await make("fitness-card", "older", { states })).html();
-  assert.match(h, /Steady[\s\S]*Steps goal reached/);
+  assert.match(h, /Low energy[\s\S]*Steps goal reached/);
   assert.match(h, /31 <small>\/ 100<\/small><\/span><span class="ss t-green tn">Balanced/);
   assert.match(h, /\/ 200 min/);
   assert.doesNotMatch(h, /HRV|unknown/i);
+});
+
+test("the usual range of the HRV, and what makes the readiness", async () => {
+  const { card, html, hass } = await make("fitness-card", "watch");
+  assert.match(html(), /Balanced · 49–66<\/span><span class="rg"[^>]*><i style="left:51\.0%"/);
+  assert.match(html(), /Readiness · 74<\/span><span class="tot">Cardio load 47 %/, "its weakest part");
+  card._open.add("why");
+  card._redraw();
+  assert.equal((html().match(/class="fl"/g) || []).length, 6);
+  const plain = { ...hass.states["sensor.watch_training_readiness"], attributes: {} };
+  assert.doesNotMatch((await make("fitness-card", "watch", { states: { ...hass.states, "sensor.watch_training_readiness": plain } })).html(), /data-fold="why"/);
+});
+
+test("the levels of the brands", async () => {
+  const garmin = ft.FT_SOURCES.garmin_connect.score;
+  assert.deepEqual([25, 26, 50, 51, 75, 76].map((v) => ft.ftLevel(v, garmin)), [0, 1, 1, 2, 2, 3]);
+  assert.deepEqual([33, 34, 67, 100].map((v) => ft.ftLevel(v, ft.FT_SOURCES.whoop.score)), [0, 1, 2, 2]);
+  const { hass } = makeHass("watch");
+  const pill = async (energy, ready) => {
+    const set = (id, state) => ({ [id]: { ...hass.states[id], state } });
+    const states = { ...hass.states, ...set("sensor.watch_body_battery_most_recent", energy), ...set("sensor.watch_training_readiness", ready) };
+    return /class="bpt">([^<]+)/.exec((await make("fitness-card", "watch", { states })).html())[1];
+  };
+  assert.deepEqual([await pill("60", "96"), await pill("60", "80"), await pill("60", "60"), await pill("40", "96"), await pill("90", "unknown")], ["At your best", "In good shape", "Ready", "Low energy", "High energy"]);
 });
 
 test("a good energy does not hide a low readiness", async () => {
@@ -347,7 +371,7 @@ test("the route of an app of activities, renamed entities or not", async () => {
 });
 
 test("a low score, a band, a phone, an app of activities", async () => {
-  assert.match((await make("fitness-card", "drained")).html(), /tone t-red"[\s\S]*Low energy/);
+  assert.match((await make("fitness-card", "drained")).html(), /tone t-red"[\s\S]*Drained/);
   const band = (await make("fitness-card", "band")).html();
   assert.match(band, /Recovery 71/);
   assert.match(band, /2,359 <small>kcal/);
