@@ -1,0 +1,222 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { makeHass } from "./hass.mjs";
+import { fakeNode, load } from "./load.mjs";
+
+const json = (v) => JSON.parse(JSON.stringify(v));
+const settle = async () => {
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+};
+
+// A card in a scene of the mock home, once its data have come. Every selector of its shadow root is answered with a
+// node that records its listeners.
+const make = async (tag, scene, options) => {
+  const { hass, config, now } = makeHass(scene, options);
+  const env = load({ now });
+  const card = new env.cards[tag]();
+  card.attachShadow();
+  const nodes = {};
+  card.shadowRoot.querySelector = (s) => (nodes[s] ||= fakeNode());
+  card.setConfig({ type: `custom:${tag}`, ...config });
+  card.hass = hass;
+  await settle();
+  return { env, card, hass, nodes, html: () => card.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/, "") };
+};
+
+const ft = load();
+const TZ = "Europe/Paris";
+const HOUR = 36e5;
+
+// A home with one integration: `{ key: [state, unit, attributes] }`, a key being a translation key, or the end of a unique id.
+const home = (platform, sensors, { byId = false, entry = "e1" } = {}) => {
+  const hass = { states: {}, entities: {}, devices: { d: { name: "Device" } } };
+  const reg = {};
+  for (const [key, v] of Object.entries(sensors)) {
+    const [state, unit_of_measurement, attributes] = v;
+    const id = `sensor.x_${key.toLowerCase()}`;
+    hass.states[id] = { entity_id: id, state: String(state), attributes: { unit_of_measurement, ...attributes } };
+    hass.entities[id] = { entity_id: id, platform, device_id: "d", ...(byId ? {} : { translation_key: key }) };
+    reg[id] = { unique_id: `abc_${key}`, config_entry_id: entry };
+  }
+  return { hass, reg };
+};
+const pick = ({ hass, reg }, config = {}) => ft.ftPick(hass, ft.ftGroups(hass, reg), config);
+const ids = (p, role) => json(p.roles[role]?.map((x) => x.id) ?? null);
+
+test("both cards are registered, with their editors and a picker entry", () => {
+  for (const tag of ["fitness-card", "fitness-mini-card"]) {
+    assert.ok(ft.customElements.get(tag), tag);
+    assert.ok(ft.customElements.get(`${tag}-editor`), `${tag}-editor`);
+  }
+  assert.deepEqual(json(ft.window.customCards.map((c) => c.type)), ["fitness-card", "fitness-mini-card"]);
+});
+
+test("figures in any unit", () => {
+  const st = (state, unit_of_measurement) => ({ state: String(state), attributes: { unit_of_measurement } });
+  assert.deepEqual([st(7.5, "h"), st(450, "min"), st(27000, "s"), st(27e6, "ms"), st("unknown", "h")].map((s) => ft.ftValue(s, "minutes") && Math.round(ft.ftValue(s, "minutes"))), [450, 450, 450, 450, null]);
+  assert.equal(ft.ftValue(st(2, "km"), "meters"), 2000);
+  assert.equal(Math.round(ft.ftValue(st(4184, "kJ"), "kcal")), 1000);
+  assert.equal(ft.ftTime("2026-12-22T07:00:00+01:00"), Date.UTC(2026, 11, 22, 6));
+  assert.equal(ft.ftTime("52"), null);
+});
+
+test("every integration without translation keys is told by its unique ids", () => {
+  for (const [platform, sensors, roles] of [
+    ["mobile_app", { health_steps: [10], health_apple_exercise_time: [5, "min"], health_apple_exercise_time_goal: [30, "min"], health_active_energy_burned: [3], health_active_energy_burned_goal: [9] }, { steps: "health_steps", intensity: "health_apple_exercise_time", intensity_goal: "health_apple_exercise_time_goal", active: "health_active_energy_burned" }],
+    ["mobile_app", { health_connect_steps: [10], health_connect_sleep_duration: [400, "min"] }, { steps: "health_connect_steps", sleep: "health_connect_sleep_duration" }],
+    ["healthsync", { steps_today: [10], restingHeartRate: [50] }, { steps: "steps_today", rhr: "restingheartrate" }],
+    ["zepp2hass", { steps: [10], pai: [40], sleep_total: [400, "min"] }, { steps: "steps", pai: "pai", sleep: "sleep_total" }],
+    ["ultrahuman", { recovery_index: [70], steps: [3] }, { score: "recovery_index", steps: "steps" }],
+    ["zwift", { level_12: [23], ftp_12: [240] }, { level: "level_12", ftp: "ftp_12" }],
+  ]) {
+    const p = pick(home(platform, sensors, { byId: true }));
+    for (const [role, key] of Object.entries(roles)) assert.deepEqual(ids(p, role), [`sensor.x_${key}`], `${platform} ${role}`);
+  }
+});
+
+test("every integration with translation keys", () => {
+  for (const [platform, key, role] of [
+    ["garmin_connect", "body_battery_most_recent", "score"],
+    ["oura", "readiness_score", "score"],
+    ["suunto_app", "readiness", "score"],
+    ["intervals_icu", "readiness", "score"],
+    ["polar", "daily_activity_steps", "steps"],
+    ["withings", "activity_steps_today", "steps"],
+    ["google_health", "active_zone_minutes", "intensity"],
+    ["peloton", "duration", "act_duration"],
+  ])
+    assert.deepEqual(ids(pick(home(platform, { [key]: [12] })), role), [`sensor.x_${key}`], platform);
+});
+
+test("sums and weights: the vigorous minutes count twice, the sleep stages add up", () => {
+  const p = pick(home("oura", { medium_activity_time: [20, "min"], high_activity_time: [600, "s"] }));
+  assert.deepEqual(json(p.roles.intensity.map((x) => x.w)), [1, 2]);
+  assert.equal(pick(home("polar", { light_sleep: [4, "h"], deep_sleep: [1, "h"], rem_sleep: [2, "h"] })).roles.sleep.length, 3);
+});
+
+test("several sources: the best known one, the devices in their order, the entities over all", () => {
+  const a = home("garmin_connect", { total_steps: [100] });
+  const b = home("google_health", { steps: [90], floors: [4] }, { entry: "e2" });
+  const hass = { states: { ...a.hass.states, ...b.hass.states }, entities: { ...a.hass.entities }, devices: { d: { name: "Watch" }, p: { name: "Phone" } } };
+  for (const [id, e] of Object.entries(b.hass.entities)) hass.entities[id] = { ...e, device_id: "p" };
+  const both = { hass, reg: { ...a.reg, ...b.reg } };
+  assert.equal(pick(both).name, "Watch");
+  assert.equal(pick(both).roles.floors, undefined, "one source by default");
+  assert.deepEqual(ids(pick(both, { devices: ["p", "d"] }), "steps"), ["sensor.x_steps"]);
+  const mixed = pick(both, { devices: ["d", "p"] });
+  assert.deepEqual([ids(mixed, "steps"), ids(mixed, "floors")], [["sensor.x_total_steps"], ["sensor.x_floors"]]);
+  const own = pick(both, { devices: ["d"], entities: { steps: "sensor.x_steps", intensity: ["sensor.m", { entity: "sensor.v", weight: 2 }], nope: "sensor.z" } });
+  assert.deepEqual([ids(own, "steps"), json(own.roles.intensity), own.roles.nope], [["sensor.x_steps"], [{ id: "sensor.m", w: 1 }, { id: "sensor.v", w: 2 }], undefined]);
+  // The best known source has nothing to show: the next one.
+  hass.states["sensor.x_total_steps"].state = "unavailable";
+  assert.equal(pick(both).name, "Phone");
+});
+
+test("the week starts on Monday, or as the profile says", () => {
+  const tuesday = Date.UTC(2026, 11, 22, 16);
+  const day = (d) => ft.rcDayStart(Date.UTC(2026, 11, d, 12), TZ);
+  assert.equal(ft.ftWeekStart(tuesday, TZ), day(21));
+  assert.equal(ft.ftWeekStart(tuesday, TZ, "sunday"), day(20));
+  assert.equal(ft.ftWeekStart(day(21) + HOUR, TZ), day(21));
+});
+
+test("a day's total: its gain, else its highest value", () => {
+  const start = Date.UTC(2026, 11, 20, 23);
+  assert.deepEqual(json([...ft.ftDays([{ start, change: 5, max: 9 }], TZ).values()]), [5]);
+  assert.deepEqual(json([...ft.ftDays([{ start, change: -5, max: 9 }], TZ).values()]), [9]);
+});
+
+test("activities, whatever the source gives", () => {
+  const acts = (platform, sensors, options) => {
+    const h = home(platform, sensors, options);
+    return json(ft.ftActivities(h.hass, pick(h)));
+  };
+  const polar = acts("polar", { exercises: ["x", undefined, { exercises: [{ start_time: "2026-12-22T07:00:00", distance: 5000, duration: "PT1H2M3S", heart_rate: { average: 140 }, sport: "OTHER", detailed_sport_info: "RUNNING" }] }] })[0];
+  assert.deepEqual([polar.type, polar.seconds, polar.meters, polar.hr], ["RUNNING", 3723, 5000, 140]);
+  const suunto = acts("suunto_app", { workouts_recent: ["2", undefined, { workouts: [{ start: "2026-12-20T07:00:00", activity: "Running", distance_km: 5, duration_min: 30 }, { start: "2026-12-22T07:00:00", activity: "Cycling", distance_km: 20, duration_min: 60 }] }], last_ascent: [120, "m"] });
+  assert.deepEqual([suunto.length, suunto[0].type, suunto[0].climb, suunto[1].seconds], [2, "Cycling", 120, 1800]);
+  const zepp = acts("zepp2hass", { last_workout: ["Running", undefined, { duration_minutes: 25, start_time: "2026-12-22T07:00:00" }] }, { byId: true })[0];
+  assert.deepEqual([zepp.type, zepp.seconds], ["Running", 1500]);
+  const slots = acts("healthsync", { workout_slot_2: ["Walking", undefined, { started_at: "2026-12-20T07:00:00", duration_min: 10 }], workout_slot_1: ["Running", undefined, { started_at: "2026-12-22T07:00:00", duration_min: 20, distance_m: 4000 }] }, { byId: true });
+  assert.deepEqual(slots.map((a) => a.type), ["Running", "Walking"]);
+  const icu = acts("intervals_icu", { last_activity_name: ["Tempo"], last_activity_type: ["Run"], last_activity_duration: [1800, "s"], last_activity_distance: [6, "km"] })[0];
+  assert.deepEqual([icu.name, icu.seconds, icu.meters], ["Tempo", 1800, 6000]);
+  assert.deepEqual(acts("oura", { steps: [5] }), []);
+  assert.deepEqual(["TrailRunning", "lap_swimming", "Ride", "Yoga", "padel"].map((t) => ft.ftSport(t).kind), ["run", "swim", "ride", "yoga", "workout"]);
+});
+
+test("a route: decoded, drawn in its box, without a coordinate", () => {
+  const points = ft.ftDecode("_p~iF~ps|U_ulLnnqC_mqNvxq`@");
+  assert.deepEqual(json(points), [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
+  const d = ft.ftRoute(points, 112, 84);
+  for (const n of d.match(/[\d.]+/g)) assert.ok(n >= 0 && n <= 112);
+  assert.equal(ft.ftRoute([[1, 2]], 10, 10), "");
+});
+
+test("a watch: three rings, the week's intensity, the energy folded, then its curve", async () => {
+  const { card, html, hass } = await make("fitness-card", "watch");
+  const h = html();
+  assert.equal((h.match(/class="lgd"/g) || []).length, 3);
+  assert.match(h, /82 <small>\/ 150 min/, "yesterday (Monday) and today");
+  assert.match(h, /\+24 today/);
+  assert.match(h, /Readiness 74 · Productive/);
+  assert.match(h, /tone t-green"/);
+  assert.match(h, /Days on goal: 2/);
+  assert.doesNotMatch(h, /class="cv/);
+  assert.deepEqual(hass.ws.map((m) => m.type).sort(), ["history/history_during_period", "recorder/statistics_during_period"]);
+  card._open.add("energy");
+  card._redraw();
+  assert.match(html(), /class="cv[\s\S]*class="nt"/);
+});
+
+test("the activities open in place of the week; the route only when asked for", async () => {
+  const { card, html } = await make("fitness-card", "watch");
+  card._open.add("acts");
+  card._redraw();
+  assert.match(html(), /Evening swim/);
+  assert.match(html(), /class="z5"/);
+  assert.doesNotMatch(html(), /class="wk"|class="rt"/);
+  const asked = await make("fitness-card", "watch", { config: { show_route: true } });
+  asked.card._open.add("acts");
+  asked.card._redraw();
+  assert.match(asked.html(), /class="rt"/);
+});
+
+test("a low score, a band, a phone, an app of activities", async () => {
+  assert.match((await make("fitness-card", "drained")).html(), /tone t-red"[\s\S]*Low energy/);
+  const band = (await make("fitness-card", "band")).html();
+  assert.match(band, /Recovery 71/);
+  assert.match(band, /2,359 <small>kcal/);
+  const phone = (await make("fitness-card", "phone")).html();
+  assert.match(phone, /Goal reached/);
+  assert.match(phone, /106 %/);
+  assert.match(phone, /26 <small>\/ 30 min/, "over the day");
+  const sport = (await make("fitness-card", "sport")).html();
+  assert.match(sport, /Strava[\s\S]*Lunch run[\s\S]*Hill repeats/);
+  assert.doesNotMatch(sport, /class="dial"/);
+});
+
+test("own goals", async () => {
+  const { html } = await make("fitness-card", "watch", { config: { steps_goal: 7000, sleep_goal: 7, intensity_goal: 80 } });
+  assert.match(html(), /Readiness/);
+  for (const goal of ["7,000", "7 h<", "80 min"]) assert.ok(html().includes(`/ ${goal}`), goal);
+});
+
+test("no tracker, no value, an old sync, no recorder", async () => {
+  assert.match((await make("fitness-card", "watch", { entities: {} })).html(), /No fitness sensor found/);
+  const { hass } = makeHass("watch");
+  const off = Object.fromEntries(Object.entries(hass.states).map(([id, s]) => [id, { ...s, state: "unavailable" }]));
+  assert.match((await make("fitness-card", "watch", { states: off })).html(), /no value yet/);
+  const old = { ...hass.states, "sensor.watch_last_synced": { ...hass.states["sensor.watch_last_synced"], state: "2026-12-19T08:00:00+00:00" } };
+  assert.match((await make("fitness-card", "watch", { states: old })).html(), /Not synced[\s\S]*3 days ago/);
+  assert.match((await make("fitness-card", "watch", { callWS: async () => null })).html(), /7,860/);
+});
+
+test("mini card: the header alone, the score in its gauge; names escaped", async () => {
+  const { html } = await make("fitness-mini-card", "watch");
+  assert.match(html(), /class="gauge"[\s\S]*>55</);
+  assert.doesNotMatch(html(), /class="dial"/);
+  const { hass } = makeHass("sport");
+  const states = Object.fromEntries(Object.entries(hass.states).map(([id, s]) => [id, s.state === "Lunch run" ? { ...s, state: "<i>x</i>" } : s]));
+  assert.doesNotMatch((await make("fitness-card", "sport", { states })).html(), /<i>x/);
+});

@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0 - 2026-12-23
+
+### Features
+- **Fitness Card** (`custom:fitness-card`): the day's energy, readiness or recovery in the middle of three rings, the **steps**, the **intensity minutes** and the **sleep** against their goals.
+- **The score over the day**, folded: its curve over 24 hours with the night behind, or the last two weeks of a score given once a day.
+- **The measures** (resting heart rate, VO₂ max, HRV, calories, distance, recovery…), the **latest activities** with their pace and heart rate zones, and the **steps of the week**.
+- **15 integrations** recognised without set-up: Garmin Connect, Google Health, Withings, Apple Health and Health Connect through the Home Assistant app, Oura, WHOOP, Suunto, Polar, Ultrahuman, Zepp, Intervals.icu, HealthSync, Strava, Peloton and Zwift; several devices can be mixed on one card.
+- **Illustrated header**: a runner on a mountain trail, by day or by night, whose shirt takes the colour of the status.
+- **Fitness Mini Card** (`custom:fitness-mini-card`): the header and its gauge, with a zoom to the full card.
+- Metric and imperial units, visual editor for both cards, light and dark themes, 22 languages.
