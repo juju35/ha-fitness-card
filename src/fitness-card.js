@@ -136,18 +136,22 @@ class FitnessCard extends ScCard {
     m.tiles = this._config.show_measures === false ? [] : this._tiles(st, val, id);
     const plan = st("planned");
     m.planned = plan && !["unknown", "unavailable", ""].includes(plan.state) ? { id: id("planned"), name: plan.state, sport: plan.attributes.sportTypeKey, text: plan.attributes.steps_summary } : null;
-    m.route = this._config.show_route ? this._routeOf(st("route"), acts[0]) : "";
+    const open = this._open.has("acts") || (!rings.length && !score);
+    m.route = this._config.show_route && acts[0] && open ? this._routeOf(st("route"), acts[0]) : "";
 
     // The status: nothing recent, a low or middling score, the goal reached, a good score, else the day under way.
-    const level = score && (score.v < score.low ? "low" : score.v < score.mid ? "middling" : "good");
+    // With an energy and a readiness, the lower of the two: rested legs do not make up for a bad night.
+    const ready = val("readiness");
+    const rank = (v, low, mid) => (v < low ? 0 : v < mid ? 1 : 2);
+    const both = [score && { kind: score.kind, n: rank(score.v, score.low, score.mid) }, ready != null && { kind: "readiness", n: rank(ready, 25, 50) }].filter(Boolean);
+    const worst = both.length ? both.reduce((a, b) => (b.n < a.n || (b.n === a.n && b.n === 2) ? b : a)) : null;
+    const level = worst && ["low", "middling", "good"][worst.n];
     const reached = steps && steps.f >= 1;
     if (sync && now - sync > FT_STALE) m.state = "stale";
     else if (level && level !== "good") m.state = level;
     else if (reached) m.state = "goal";
     else m.state = level || (rings.length || acts.length || m.tiles.length ? "active" : "none");
-    const ready = val("readiness");
-    const kind = m.state === "good" && ready != null ? "readiness" : score?.kind;
-    m.pill = this._t(["good", "middling", "low"].includes(m.state) ? `st_${kind === "energy" ? "e" : "r"}_${m.state}` : `st_${m.state}`);
+    m.pill = this._t(["good", "middling", "low"].includes(m.state) ? `st_${worst.kind === "energy" ? "e" : "r"}_${m.state}` : `st_${m.state}`);
     m.sub = this._subOf(m, steps, sync, ready ?? (score?.kind !== "energy" ? score?.v : null), st("status"), pick, now);
     if (m.state === "none") m.hint = this._t("no_data");
     return m;

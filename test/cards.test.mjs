@@ -120,6 +120,21 @@ test("the week starts on Monday, or as the profile says", () => {
   assert.equal(ft.ftWeekStart(day(21) + HOUR, TZ), day(21));
 });
 
+test("the week starts on any day of the profile; a day is told in the browser's zone too", () => {
+  assert.equal(ft.ftWeekStart(Date.UTC(2026, 11, 22, 16), TZ, "friday"), ft.rcDayStart(Date.UTC(2026, 11, 18, 12), TZ));
+  // Midnight of 21 December in Paris is still the 20th in New York.
+  const days = ft.ftDays([{ start: Date.UTC(2026, 11, 20, 23), max: 3 }], "America/New_York");
+  assert.deepEqual(json([...days.keys()]), [ft.rcDayStart(Date.UTC(2026, 11, 21, 17), "America/New_York")]);
+});
+
+test("the sensors of a role are chosen again once they have a value", () => {
+  const h = home("garmin_connect", { hrv_last_night_avg: ["unavailable"], hrv_weekly_avg: ["unavailable"] });
+  const groups = ft.ftGroups(h.hass, h.reg);
+  assert.deepEqual(ids(ft.ftPick(h.hass, groups, {}), "hrv"), ["sensor.x_hrv_last_night_avg"]);
+  h.hass.states["sensor.x_hrv_weekly_avg"].state = "51";
+  assert.deepEqual(ids(ft.ftPick(h.hass, groups, {}), "hrv"), ["sensor.x_hrv_weekly_avg"]);
+});
+
 test("a day's total: its gain, else its highest value", () => {
   const start = Date.UTC(2026, 11, 20, 23);
   assert.deepEqual(json([...ft.ftDays([{ start, change: 5, max: 9 }], TZ).values()]), [5]);
@@ -142,6 +157,12 @@ test("activities, whatever the source gives", () => {
   const icu = acts("intervals_icu", { last_activity_name: ["Tempo"], last_activity_type: ["Run"], last_activity_duration: [1800, "s"], last_activity_distance: [6, "km"] })[0];
   assert.deepEqual([icu.name, icu.seconds, icu.meters], ["Tempo", 1800, 6000]);
   assert.deepEqual(acts("oura", { steps: [5] }), []);
+  const peloton = home("peloton", { duration: [30, "min"], start_time: ["2026-12-22T07:00:00+00:00"] });
+  peloton.hass.states["binary_sensor.x_workout"] = { entity_id: "binary_sensor.x_workout", state: "off", attributes: { workout_type: "cycling", ride_title: "30 min Climb" } };
+  peloton.hass.entities["binary_sensor.x_workout"] = { platform: "peloton", device_id: "d", translation_key: "workout" };
+  peloton.reg["binary_sensor.x_workout"] = { unique_id: "u", config_entry_id: "e1" };
+  const ride = ft.ftActivities(peloton.hass, pick(peloton))[0];
+  assert.deepEqual([ride.name, ride.type, ride.seconds], ["30 min Climb", "cycling", 1800]);
   assert.deepEqual(["TrailRunning", "lap_swimming", "Ride", "Yoga", "padel"].map((t) => ft.ftSport(t).kind), ["run", "swim", "ride", "yoga", "workout"]);
 });
 
@@ -180,6 +201,23 @@ test("the activities open in place of the week; the route only when asked for", 
   asked.card._open.add("acts");
   asked.card._redraw();
   assert.match(asked.html(), /class="rt"/);
+});
+
+test("a good energy does not hide a low readiness", async () => {
+  const { hass } = makeHass("watch");
+  const states = { ...hass.states, "sensor.watch_training_readiness": { ...hass.states["sensor.watch_training_readiness"], state: "20" } };
+  assert.match((await make("fitness-card", "watch", { states })).html(), /tone t-red"[\s\S]*>Rest</);
+});
+
+test("the route of an app of activities, renamed entities or not", async () => {
+  const { hass } = makeHass("sport");
+  const rename = (id) => id.replace("sensor.activity", "sensor.renamed").replace("_distance", "_far");
+  const states = Object.fromEntries(Object.entries(hass.states).map(([id, s]) => [rename(id), { ...s, entity_id: rename(id), attributes: { ...s.attributes, polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@" } }]));
+  const entities = Object.fromEntries(Object.entries(hass.entities).map(([id, e]) => [rename(id), { ...e, entity_id: rename(id) }]));
+  const __ws = { ...hass.__ws, registry: hass.__ws.registry.map((r) => ({ ...r, entity_id: rename(r.entity_id) })) };
+  const { html } = await make("fitness-card", "sport", { states, entities, __ws, config: { show_route: true } });
+  assert.match(html(), /class="rt"/);
+  assert.match(html(), /9\.4 km/);
 });
 
 test("a low score, a band, a phone, an app of activities", async () => {

@@ -13,16 +13,16 @@
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/icon.svg" alt="Fitness Card" width="120"></p>
 
 <p align="center">
-  <a href="https://www.garmin.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin.png" alt="Garmin Connect" height="48"></a>&nbsp;&nbsp;
+  <a href="https://www.garmin.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin.png" alt="Garmin Connect" height="48"></picture></a>&nbsp;&nbsp;
   <a href="https://www.home-assistant.io/integrations/google_health/"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/google_health.png" alt="Google Health" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.withings.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/withings.png" alt="Withings" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.home-assistant.io/integrations/mobile_app/"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/home_assistant.png" alt="Home Assistant app" height="48"></a>&nbsp;&nbsp;
-  <a href="https://ouraring.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura.png" alt="Oura" height="48"></a>&nbsp;&nbsp;
-  <a href="https://www.whoop.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop.png" alt="WHOOP" height="48"></a>&nbsp;&nbsp;
+  <a href="https://ouraring.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura.png" alt="Oura" height="48"></picture></a>&nbsp;&nbsp;
+  <a href="https://www.whoop.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop.png" alt="WHOOP" height="48"></picture></a>&nbsp;&nbsp;
   <a href="https://www.suunto.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/suunto.png" alt="Suunto" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.polar.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/polar.png" alt="Polar" height="48"></a>&nbsp;&nbsp;
-  <a href="https://www.ultrahuman.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman.png" alt="Ultrahuman" height="48"></a>&nbsp;&nbsp;
-  <a href="https://www.zepp.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zepp.png" alt="Zepp2Hass" height="48"></a>&nbsp;&nbsp;
+  <a href="https://www.ultrahuman.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman.png" alt="Ultrahuman" height="48"></picture></a>&nbsp;&nbsp;
+  <a href="https://www.zepp.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zepp-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zepp.png" alt="Zepp2Hass" height="48"></picture></a>&nbsp;&nbsp;
   <a href="https://intervals.icu"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/intervals_icu.png" alt="Intervals.icu" height="48"></a>&nbsp;&nbsp;
   <a href="https://github.com/mannotfood/healthsync"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/healthsync.png" alt="HealthSync" height="48"></a>&nbsp;&nbsp;
   <a href="https://www.strava.com"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/strava.png" alt="Strava" height="48"></a>&nbsp;&nbsp;
@@ -62,21 +62,21 @@ The card shows what each of these integrations gives, and leaves out the rest. A
 
 | | Integration | What the cards show |
 |:---:|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin.png" alt="Garmin Connect" width="16"> | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect) (custom) | Body Battery and its curve, readiness, steps, weekly intensity, sleep, all the measures, the latest activities with their zones, the workout planned |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/google_health.png" alt="Google Health" width="16"> | [Google Health](https://www.home-assistant.io/integrations/google_health/) (built in) | Fitbit, Pixel Watch and others: steps, active zone minutes, sleep, resting heart rate, HRV, calories, distance, floors |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/withings.png" alt="Withings" width="16"> | [Withings](https://www.home-assistant.io/integrations/withings/) (built in) | Steps, intensity, sleep and its score, calories, distance, the last workout |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/home_assistant.png" alt="Home Assistant app" width="16"> | [Home Assistant app](https://www.home-assistant.io/integrations/mobile_app/) (built in) | Apple Health and Android's Health Connect: steps, exercise minutes, sleep, heart rate, HRV, VO₂ max, calories, stand hours |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura.png" alt="Oura" width="16"> | [Oura](https://github.com/louispires/Oura-Home-Assistant-Integration) (custom) | Readiness and its trend, steps, intensity, sleep, HRV, calories, the last workout |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop.png" alt="WHOOP" width="16"> | [WHOOP](https://github.com/prankstr/hassio-whoop) (custom) | Recovery and its trend, sleep against the sleep needed, day strain, HRV, calories, the last workout with its zones |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/suunto.png" alt="Suunto" width="16"> | [Suunto](https://github.com/MichalZaniewicz/ha-suunto) (custom) | Readiness, steps, sleep, recovery time, HRV, VO₂ max, the latest workouts |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/polar.png" alt="Polar" width="16"> | [Polar](https://github.com/Aohzan/hass-polar) (custom) | Steps, sleep and its score, cardio load, HRV, calories, the latest exercises |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman.png" alt="Ultrahuman" width="16"> | [Ultrahuman](https://github.com/anant-j/Ultrahuman) (custom) | Recovery and its trend, steps, sleep, HRV, VO₂ max |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zepp.png" alt="Zepp2Hass" width="16"> | [Zepp2Hass](https://github.com/davidepalleschi/zepp2hass) (custom) | Amazfit watches: steps, sleep, PAI, calories, distance, the last workout |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/intervals_icu.png" alt="Intervals.icu" width="16"> | [Intervals.icu](https://github.com/jelmer/homeassistant-intervalsicu) (custom) | Readiness, form, steps, sleep, HRV, the last activity |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/healthsync.png" alt="HealthSync" width="16"> | [HealthSync](https://github.com/mannotfood/healthsync) (custom) | Apple Health: steps, exercise minutes, sleep, the measures, the latest workouts |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/strava.png" alt="Strava" width="16"> | [Strava](https://github.com/craibo/ha_strava) (custom) | The latest activities: distance, time, pace or speed, heart rate, climb, route |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/peloton.png" alt="Peloton" width="16"> | [Peloton](https://github.com/edwork/homeassistant-peloton-sensor) (custom) | The last workout |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zwift.png" alt="Zwift" width="16"> | [Zwift](https://github.com/snicker/zwift_hass) (custom) | Level, FTP, streak and total distance |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin.png" alt="Garmin Connect" height="16"></picture> | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect) (custom) | Body Battery and its curve, readiness, steps, weekly intensity, sleep, all the measures, the latest activities with their zones, the workout planned |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/google_health.png" alt="Google Health" height="16"> | [Google Health](https://www.home-assistant.io/integrations/google_health/) (built in) | Fitbit, Pixel Watch and others: steps, active zone minutes, sleep, resting heart rate, HRV, calories, distance, floors |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/withings.png" alt="Withings" height="16"> | [Withings](https://www.home-assistant.io/integrations/withings/) (built in) | Steps, intensity, sleep and its score, calories, distance, the last workout |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/home_assistant.png" alt="Home Assistant app" height="16"> | [Home Assistant app](https://www.home-assistant.io/integrations/mobile_app/) (built in) | Apple Health and Android's Health Connect: steps, exercise minutes, sleep, heart rate, HRV, VO₂ max, calories, stand hours |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura.png" alt="Oura" height="16"></picture> | [Oura](https://github.com/louispires/Oura-Home-Assistant-Integration) (custom) | Readiness and its trend, steps, intensity, sleep, HRV, calories, the last workout |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop.png" alt="WHOOP" height="16"></picture> | [WHOOP](https://github.com/prankstr/hassio-whoop) (custom) | Recovery and its trend, sleep against the sleep needed, day strain, HRV, calories, the last workout with its zones once its *Workout Overview* sensor is enabled |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/suunto.png" alt="Suunto" height="16"> | [Suunto](https://github.com/MichalZaniewicz/ha-suunto) (custom) | Readiness, steps, sleep, recovery time, HRV, VO₂ max, the latest workouts |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/polar.png" alt="Polar" height="16"> | [Polar](https://github.com/Aohzan/hass-polar) (custom) | Steps, sleep and its score, cardio load, HRV, calories, the latest exercises |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman.png" alt="Ultrahuman" height="16"></picture> | [Ultrahuman](https://github.com/anant-j/Ultrahuman) (custom) | Recovery and its trend, steps, sleep, HRV, VO₂ max |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zepp-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zepp.png" alt="Zepp2Hass" height="16"></picture> | [Zepp2Hass](https://github.com/davidepalleschi/zepp2hass) (custom) | Amazfit watches: steps, sleep, PAI, calories, distance, the last workout |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/intervals_icu.png" alt="Intervals.icu" height="16"> | [Intervals.icu](https://github.com/jelmer/homeassistant-intervalsicu) (custom) | Readiness, form, steps, sleep, HRV, the last activity |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/healthsync.png" alt="HealthSync" height="16"> | [HealthSync](https://github.com/mannotfood/healthsync) (custom) | Apple Health: steps, exercise minutes, sleep, the measures, the latest workouts |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/strava.png" alt="Strava" height="16"> | [Strava](https://github.com/craibo/ha_strava) (custom) | The latest activities: distance, time, pace or speed, heart rate, climb, route |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/peloton.png" alt="Peloton" height="16"> | [Peloton](https://github.com/edwork/homeassistant-peloton-sensor) (custom) | The last workout |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/zwift.png" alt="Zwift" height="16"> | [Zwift](https://github.com/snicker/zwift_hass) (custom) | Level, FTP, streak and total distance |
 
 ## Prerequisites
 
@@ -129,7 +129,7 @@ devices:
   - 77ab21…
 steps_goal: 8000
 
-# Sensors of your own
+# Sensors of your own, and nothing else
 type: custom:fitness-card
 entities:
   steps: sensor.my_steps
@@ -143,7 +143,7 @@ type: custom:fitness-mini-card
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `devices` | list | the first tracker found | Both: the trackers of one person; the first that has a figure gives it. An activity app that makes a device per activity (Strava) needs only one of them |
-| `entities` | map | found | Both, YAML only: a sensor for a [role](#entities), over the ones found |
+| `entities` | map | found | Both, YAML only: a sensor for a [role](#entities), in place of the one found. Without `devices`, the other figures come from the devices of these sensors only |
 | `title` | string | the device's name | Card title |
 | `steps_goal` | number | the tracker's, else `10000` | Both: steps per day |
 | `sleep_goal` | number | the tracker's, else `8` | Both: hours of sleep per night |
@@ -180,8 +180,8 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | Status | When |
 |---|---|
 | Not synced | The last sync is over 26 hours old |
-| Low energy / Rest | The score is low: under 25 (34 for WHOOP, Suunto, Ultrahuman and Intervals.icu, 60 for Oura) |
-| Steady / Take it easy | The score is middling: under 50 (67, 70 for Oura) |
+| Low energy / Rest | The score, or Garmin's readiness, is low: under 25 (34 for WHOOP, Suunto, Ultrahuman and Intervals.icu, 60 for Oura) |
+| Steady / Take it easy | One of them is middling: under 50 (67, 70 for Oura) |
 | Goal reached | The steps goal is reached |
 | High energy / Ready | The score is good |
 | On the move | A tracker without a score, the goal not reached yet |
@@ -196,8 +196,8 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 
 | A band | Activities only | Narrow |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
 | Energy of the day | Latest activities, with the route |
 |---|---|

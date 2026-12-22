@@ -79,7 +79,7 @@ export const FT_SOURCES = {
       score: ["latest_recovery_score_recovery_score"],
       strain: ["latest_cycle_score_strain"],
       sleep: [["stage_summary_total_light_sleep_time_milli", "stage_summary_total_slow_wave_sleep_time_milli", "stage_summary_total_rem_sleep_time_milli"]],
-      sleep_goal: [["sleep_needed_baseline_milli", "sleep_needed_need_from_sleep_debt_milli", "sleep_needed_need_from_recent_strain_milli"]],
+      sleep_goal: [["sleep_needed_baseline_milli", "sleep_needed_need_from_sleep_debt_milli", "sleep_needed_need_from_recent_strain_milli", "sleep_needed_need_from_recent_nap_milli"]],
       sleep_score: ["score_sleep_performance_percentage"],
       rhr: ["latest_recovery_score_resting_heart_rate"],
       hrv: ["latest_recovery_score_hrv_rmssd_milli"],
@@ -292,7 +292,7 @@ export const FT_SOURCES = {
   peloton: {
     name: "Peloton",
     roles: {
-      act_type: ["fitness_discipline"],
+      about: ["workout"],
       act_start: ["start_time"],
       act_duration: ["duration"],
       act_distance: ["distance"],
@@ -332,7 +332,7 @@ export const ftGroups = (hass, reg) => {
   const groups = new Map();
   for (const [id, e] of Object.entries(hass.entities || {})) {
     const source = FT_SOURCES[e.platform];
-    if (!source || !id.startsWith("sensor.") || !hass.states[id]) continue;
+    if (!source || !/^(sensor|binary_sensor)\./.test(id) || !hass.states[id]) continue;
     const own = reg?.[id];
     const key = (!source.byDevice && own?.config_entry_id) || e.device_id || e.platform;
     if (!groups.has(key)) groups.set(key, { key, platform: e.platform, devices: [], found: [] });
@@ -346,26 +346,32 @@ export const ftGroups = (hass, reg) => {
     for (const [role, keys] of Object.entries(FT_SOURCES[g.platform].roles)) {
       if (role === "slots") {
         const slots = g.found.map((f) => [f.id, keys[0].exec(f.uid)]).filter(([, m]) => m);
-        if (slots.length) g.roles.slots = slots.sort((a, b) => (Number(a[1][1]) || 0) - (Number(b[1][1]) || 0)).map(([id]) => ({ id, w: 1 }));
+        // Strava has a sensor per figure of an activity, with the same start of a unique id.
+        const parts = (uid) => Object.fromEntries(g.found.filter((f) => f.uid.startsWith(uid) && f.uid !== `${uid}recent`).map((f) => [f.uid.slice(uid.length), f.id]));
+        if (slots.length) g.slots = slots.sort((a, b) => (Number(a[1][1]) || 0) - (Number(b[1][1]) || 0)).map(([id, m]) => ({ id, parts: g.platform === "ha_strava" ? parts(m.input.slice(0, -"recent".length)) : {} }));
         continue;
       }
       // Each candidate is a sensor or a sum; the ones the source has, by preference.
       const list = keys
         .map((k) => (Array.isArray(k) ? k : [k]).map((x) => (Array.isArray(x) ? { id: find(x[0]), w: x[1] } : { id: find(x), w: 1 })).filter((x) => x.id))
         .filter((l) => l.length);
-      if (list.length) g.roles[role] = list.find((l) => l.some((x) => ftKnown(hass.states[x.id]))) ?? list[0];
+      if (list.length) g.roles[role] = list;
     }
     delete g.found;
   }
-  return [...groups.values()].filter((g) => Object.keys(g.roles).some((r) => r !== "sync"));
+  return [...groups.values()].filter((g) => g.slots || Object.keys(g.roles).some((r) => r !== "sync"));
 };
+
+// The sensors of a role now: the first candidate that has a value, else the first one. Told at each update, not once for
+// all: at start-up nothing has a value yet.
+const ftNow = (hass, list) => list.find((l) => l.some((x) => ftKnown(hass.states[x.id]))) ?? list[0];
 
 const FT_ORDER = Object.keys(FT_SOURCES);
 
 // The sources shown: the devices of the config in their order, else the ones of its entities, else the best known one that has
 // something to show. The first that has a role gives it; `entities` wins over all.
 export const ftPick = (hass, groups, config) => {
-  const wanted = [config.devices ?? config.device ?? []].flat().filter(Boolean);
+  const wanted = [config.devices ?? []].flat().filter(Boolean);
   const own = Object.fromEntries(
     Object.entries(config.entities || {})
       .filter(([role, v]) => FT_ROLES.includes(role) && v)
@@ -378,7 +384,7 @@ export const ftPick = (hass, groups, config) => {
     const devices = new Set([...ids].map((id) => hass.entities?.[id]?.device_id).filter(Boolean));
     list = groups.filter((g) => g.devices.some((d) => devices.has(d)));
   } else {
-    const known = (g) => Object.values(g.roles).flat().some((x) => ftKnown(hass.states[x.id]));
+    const known = (g) => [...(g.slots ?? []), ...Object.values(g.roles).flat(2)].some((x) => ftKnown(hass.states[x.id]));
     const sorted = [...groups].sort((a, b) => FT_ORDER.indexOf(a.platform) - FT_ORDER.indexOf(b.platform));
     list = [sorted.find(known) ?? sorted[0]].filter(Boolean);
   }
@@ -387,17 +393,19 @@ export const ftPick = (hass, groups, config) => {
   const roles = {};
   const from = {};
   for (const g of list)
-    for (const [role, ids] of Object.entries(g.roles))
+    for (const [role, all] of Object.entries(g.roles)) {
+      const ids = ftNow(hass, all);
       if (!roles[role] || (!roles[role].some((x) => ftKnown(hass.states[x.id])) && ids.some((x) => ftKnown(hass.states[x.id])))) {
         roles[role] = ids;
         from[role] = g.platform;
       }
+    }
   for (const [role, ids] of Object.entries(own)) {
     roles[role] = ids;
     from[role] = hass.entities?.[ids[0].id]?.platform ?? "";
   }
   const dev = hass.devices?.[list[0]?.devices[0]];
-  return { roles, from, groups: list, name: roles.slots?.length && list[0]?.platform === "ha_strava" ? FT_SOURCES.ha_strava.name : dev?.name_by_user || dev?.name || "" };
+  return { roles, from, slots: list.find((g) => g.slots)?.slots ?? null, groups: list, name: list[0]?.platform === "ha_strava" ? FT_SOURCES.ha_strava.name : dev?.name_by_user || dev?.name || "" };
 };
 
 // ── Days ─────────────────────────────────────────────────────────────────────
@@ -405,7 +413,8 @@ export const ftPick = (hass, groups, config) => {
 export const ftDays = (rows, tz) => {
   const out = new Map();
   for (const r of rows || []) {
-    const t = rcDayStart(typeof r.start === "number" ? r.start : Date.parse(r.start), tz);
+    // Noon tells the day: the server's midnight can be the evening before in the browser's zone.
+    const t = rcDayStart((typeof r.start === "number" ? r.start : Date.parse(r.start)) + FT_DAY / 2, tz);
     const v = r.change != null && r.change >= 0 ? r.change : (r.max ?? r.state ?? r.mean);
     if (v != null && Number.isFinite(Number(v))) out.set(t, Number(v));
   }
@@ -415,7 +424,8 @@ export const ftDays = (rows, tz) => {
 // The first day of the week of `now`: the profile's, else Monday (the week the trackers count over).
 export const ftWeekStart = (now, tz, first) => {
   const { y, mo, d } = rcParts(now, tz);
-  const from = { sunday: 0, saturday: 6 }[first] ?? 1;
+  const at = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].indexOf(first);
+  const from = at < 0 ? 1 : at;
   return rcDayStart(now, tz, -((new Date(Date.UTC(y, mo, d)).getUTCDay() - from + 7) % 7));
 };
 
@@ -486,18 +496,17 @@ export const ftActivities = (hass, pick) => {
     Object.assign(all[0], { climb: ftValue(st("act_climb"), "meters"), zones: zones() });
     return all;
   }
-  if (pick.roles.slots)
-    return pick.roles.slots
-      .map(({ id }) => hass.states[id])
-      .filter(ftKnown)
-      .map((s) => {
+  if (pick.slots)
+    return pick.slots
+      .filter(({ id }) => ftKnown(hass.states[id]))
+      .map(({ id, parts }) => {
+        const s = hass.states[id];
         const a = s.attributes;
         // HealthSync: the sport as the state, the figures as attributes.
         if (a.started_at) return ftActivity({ type: s.state, start: ftTime(a.started_at), seconds: a.duration_min == null ? null : a.duration_min * 60, meters: ftN(a.distance_m) });
-        // Strava: the title as the state, the figures in the sensors of the same device.
-        const dev = hass.entities?.[s.entity_id]?.device_id;
-        const sib = (suffix) => hass.states[Object.keys(hass.entities || {}).find((e) => dev && hass.entities[e].device_id === dev && e.endsWith(suffix))];
-        return ftActivity({ name: s.state, type: a.sport_type, start: ftTime(sib("_date")?.state), seconds: (ftValue(sib("_moving_time"), "minutes") ?? 0) * 60 || null, meters: ftValue(sib("_distance"), "meters"), hr: ftValue(sib("_average_heartrate")), climb: ftValue(sib("_elevation_gain"), "meters"), route: a.polyline || null });
+        // Strava: the title as the state, the figures in sensors of their own.
+        const sib = (key) => hass.states[parts[key]];
+        return ftActivity({ name: s.state, type: a.sport_type, start: ftTime(sib("date")?.state), seconds: (ftValue(sib("moving_time"), "minutes") ?? 0) * 60 || null, meters: ftValue(sib("distance"), "meters"), hr: ftValue(sib("average_heartrate")), climb: ftValue(sib("elevation_gain"), "meters"), route: a.polyline || null });
       });
   const last = known("last");
   if (last) {
@@ -510,8 +519,10 @@ export const ftActivities = (hass, pick) => {
     return [ftActivity({ type: a.detailed_sport_info || a.sport || a.sport_name || last.state, start, seconds: minutes != null ? minutes * 60 : end && start ? (end - start) / 1000 : ftSeconds(a.duration), meters: ftValue(st("act_distance"), "meters") ?? ftN(a.distance), hr: ftValue(st("act_hr")) ?? ftN(a.heart_rate?.average), climb: ftValue(st("act_climb"), "meters"), zones: zones() })];
   }
   const minutes = ftValue(st("act_duration"), "minutes");
+  // Peloton: the class and the sport on the workout's binary sensor.
+  const about = at("about");
   if (!known("act_type") && !known("act_name") && !minutes) return [];
-  return [ftActivity({ name: known("act_name")?.state ?? "", type: known("act_type")?.state ?? "", start: ftTime(known("act_start")?.state), seconds: minutes == null ? null : minutes * 60, meters: ftValue(st("act_distance"), "meters"), hr: ftValue(st("act_hr")), climb: ftValue(st("act_climb"), "meters") })];
+  return [ftActivity({ name: known("act_name")?.state ?? about.ride_title ?? "", type: known("act_type")?.state ?? about.workout_type ?? "", start: ftTime(known("act_start")?.state), seconds: minutes == null ? null : minutes * 60, meters: ftValue(st("act_distance"), "meters"), hr: ftValue(st("act_hr")), climb: ftValue(st("act_climb"), "meters") })];
 };
 
 // ── Route ────────────────────────────────────────────────────────────────────
