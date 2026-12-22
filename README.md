@@ -221,7 +221,7 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 
 ### Animations
 
-**The rings** fill up to their values when the card comes into view, the second lap after the first. **The runner** runs along the trail (both still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
+**The rings** fill up to their values once, when the card comes into view, the second lap after the first. **The runner** runs along the trail (both still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
 
 | Rings | Runner |
 |---|---|

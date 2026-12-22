@@ -3,7 +3,7 @@
 // CSS animations are paused and stepped frame by frame — each one by a fraction of its own cycle, so every GIF
 // loops cleanly whatever the machine's speed.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cardClip, iconsFor, launch, mountCard, openPage, root } from "./harness.mjs";
@@ -24,15 +24,17 @@ const decodedFrames = (file) =>
 // A deterministic GIF: frames stepped in paused animations (never the clock), the palette computed from those frames
 // only, ordered (Bayer) dithering, bit-exact muxing. The file in place is only replaced when its decoded frames differ:
 // GIF bytes can still vary with the ffmpeg build, and an unchanged animation must not show up as a change to commit.
-const encode = (dir, out) => {
+// `once`: played a single time, as in the card.
+const encode = (dir, out, once) => {
   const gif = join(dir, "out.gif");
   execFileSync("ffmpeg", [
     "-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(dir, "f%03d.png"),
     "-vf", `scale=${WIDTH + 32}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`,
-    "-fflags", "+bitexact", "-flags", "+bitexact", "-loop", "0", gif,
+    "-fflags", "+bitexact", "-flags", "+bitexact", "-loop", once ? "-1" : "0", gif,
   ]);
   const target = `${root}${out}`;
-  const same = existsSync(target) && decodedFrames(target) === decodedFrames(gif);
+  const loops = (file) => readFileSync(file).includes("NETSCAPE2.0");
+  const same = existsSync(target) && loops(target) === loops(gif) && decodedFrames(target) === decodedFrames(gif);
   if (!same) copyFileSync(gif, target);
   console.log(`${out}${same ? " (unchanged)" : ""}`);
 };
@@ -102,7 +104,7 @@ for (const theme of ["light", "dark"]) {
     await page.waitForTimeout(400);
     const dir = mkdtempSync(join(tmpdir(), "fitness-frames-"));
     await recordCycle(page, dir, seconds, !!own);
-    encode(dir, `screenshots/${name}${suffix}.gif`);
+    encode(dir, `screenshots/${name}${suffix}.gif`, !!own);
     rmSync(dir, { recursive: true });
     await page.close();
   }
