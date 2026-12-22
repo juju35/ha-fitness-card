@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 - 2026-12-23
+
+### Fixes
+- A watch synced **after midnight** no longer loses the evening before: Garmin's *Yesterday* sensors complete the week, the weekly intensity and the days in a row. *Yesterday intensity minutes* is disabled by default: enable it.
+- A readiness given as `entities: score` is shown as a readiness, on its own levels, instead of an energy.
+
 ## 1.1.0 - 2026-12-23
 
 ### Features

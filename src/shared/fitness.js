@@ -53,7 +53,9 @@ export const FT_SOURCES = {
       recovery: ["recovery_time"],
       steps: ["total_steps"],
       steps_goal: ["daily_step_goal"],
+      steps_yesterday: ["yesterday_steps"],
       intensity: ["total_intensity_minutes"],
+      intensity_yesterday: ["yesterday_intensity_minutes"],
       intensity_goal: ["intensity_goal"],
       sleep: ["total_sleep_duration", "sleep_duration", "sleeping_time"],
       sleep_goal: ["sleep_need"],
@@ -404,6 +406,7 @@ export const ftPick = (hass, groups, config) => {
   if (!list.length && !Object.keys(own).length) return null;
   const roles = {};
   const from = {};
+  const native = {};
   for (const g of list)
     for (const [role, all] of Object.entries(g.roles)) {
       const ids = ftNow(hass, all);
@@ -415,10 +418,12 @@ export const ftPick = (hass, groups, config) => {
   for (const [role, ids] of Object.entries(own)) {
     roles[role] = ids;
     from[role] = hass.entities?.[ids[0].id]?.platform ?? "";
+    // What the sensor is for its own integration: a readiness given as the score stays a readiness.
+    native[role] = groups.flatMap((g) => Object.entries(g.roles)).find(([, all]) => all.some((l) => l.length === 1 && l[0].id === ids[0].id))?.[0] ?? "";
   }
   const main = roles.score ?? roles.steps ?? roles.sleep;
   const dev = hass.devices?.[(main && hass.entities?.[main[0].id]?.device_id) || list[0]?.devices[0]];
-  return { roles, from, slots: list.find((g) => g.slots)?.slots ?? null, groups: list, name: list[0]?.platform === "ha_strava" ? FT_SOURCES.ha_strava.name : dev?.name_by_user || dev?.name || "" };
+  return { roles, from, native, slots: list.find((g) => g.slots)?.slots ?? null, groups: list, name: list[0]?.platform === "ha_strava" ? FT_SOURCES.ha_strava.name : dev?.name_by_user || dev?.name || "" };
 };
 
 // ── Days ─────────────────────────────────────────────────────────────────────
@@ -450,13 +455,6 @@ export const ftWeekStart = (now, tz, first) => {
   const at = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].indexOf(first);
   const from = at < 0 ? 1 : at;
   return rcDayStart(now, tz, -((new Date(Date.UTC(y, mo, d)).getUTCDay() - from + 7) % 7));
-};
-
-// A role summed over days: `days` holds a map per sensor of the role, `kind` its unit.
-export const ftSum = (hass, ids, days, kind, from, to, tz) => {
-  let sum = 0;
-  for (let t = from; t < to; t = rcDayStart(t + FT_DAY * 1.5, tz)) for (const { id, w } of ids) sum += (days[id]?.get(t) ?? 0) * ftFactor(hass.states[id], kind) * w;
-  return sum;
 };
 
 // ── Activities ───────────────────────────────────────────────────────────────
