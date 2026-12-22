@@ -360,6 +360,42 @@ test("the activities hidden are not on the curve either", async () => {
   assert.doesNotMatch(html(), /class="ac|trail run/);
 });
 
+test("synced after midnight: the day before is completed by its own sensor", async () => {
+  const { hass } = makeHass("watch");
+  const now = new Date(2026, 11, 22, 17).toISOString();
+  const add = (key, state, unit, last_updated = now) => {
+    const id = `sensor.watch_${key}`;
+    return [{ [id]: { entity_id: id, state, attributes: { unit_of_measurement: unit }, last_updated } }, { [id]: { entity_id: id, device_id: "watch", platform: "garmin_connect", translation_key: key } }];
+  };
+  const draw = async (...sensors) => (await make("fitness-card", "watch", { states: Object.assign({ ...hass.states }, ...sensors.map((x) => x[0])), entities: Object.assign({ ...hass.entities }, ...sensors.map((x) => x[1])) })).html();
+  // Yesterday is a Monday: 58 minutes and 8,100 steps in the recorder.
+  assert.match(await draw(), /82 <small>\/ 150 min/);
+  const full = await draw(add("yesterday_intensity_minutes", "90", "min"), add("yesterday_steps", "11200", "steps"));
+  assert.match(full, /114 <small>\/ 150 min/);
+  assert.match(full, /<title>11,200<\/title>/);
+  assert.match(full, /Days on goal: 3/);
+  assert.match(await draw(add("yesterday_intensity_minutes", "90", "min", new Date(2026, 11, 21, 20).toISOString())), /82 <small>/, "not read since midnight: the day before yesterday");
+  assert.match(await draw(add("yesterday_intensity_minutes", "20", "min")), /82 <small>/, "never less than what was recorded");
+});
+
+test("the days before, from the last value of the sensor each day", () => {
+  const card = new ft.cards["fitness-card"]();
+  const day = (d) => ft.rcDayStart(Date.UTC(2026, 11, d, 12), TZ);
+  card._hass = { states: { "sensor.s": { state: "1", attributes: {} }, "sensor.y": { state: "7", attributes: {}, last_updated: "2026-12-22T09:00:00Z" } } };
+  const roles = { steps: [{ id: "sensor.s", w: 1 }], steps_yesterday: [{ id: "sensor.y", w: 1 }] };
+  const data = { days: { "sensor.s": new Map([[day(21), 5], [day(20), 5], [day(19), 5]]) }, nights: { "sensor.y": new Map([[day(21), 9], [day(20), 8], [day(19), 8]]) } };
+  const { at } = card._days({ roles }, "steps", data, Date.UTC(2026, 11, 22, 16), TZ);
+  assert.deepEqual([at(-1), at(-2), at(-3), at(-4)], [7, 9, 5, 8], "8 twice: not read again on the 20th, so the 19th keeps what was recorded");
+});
+
+test("a readiness given as the score stays a readiness", async () => {
+  const h = (await make("fitness-card", "watch", { config: { entities: { score: "sensor.watch_training_readiness" } } })).html();
+  assert.match(h, /aria-label="Readiness 74"/);
+  assert.match(h, /class="bpt">Ready</);
+  const own = (await make("fitness-card", "watch", { config: { entities: { score: "sensor.watch_body_battery_most_recent" } } })).html();
+  assert.match(own, /aria-label="Energy 55"[\s\S]*Energy · last 24 h/);
+});
+
 test("the levels of the brands", async () => {
   const garmin = ft.FT_SOURCES.garmin_connect.score;
   assert.deepEqual([25, 26, 50, 51, 75, 76].map((v) => ft.ftLevel(v, garmin)), [0, 1, 1, 2, 2, 3]);

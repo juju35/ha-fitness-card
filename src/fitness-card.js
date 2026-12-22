@@ -136,18 +136,19 @@ class FitnessCard extends ScCard {
     // A role's value: its sensor's, or the weighted sum of its sensors. A total of the day last changed before midnight is
     // yesterday's: the tracker has not synced today.
     const midnight = rcDayStart(now, tz);
-    const past = (e) => Date.parse(h.states[e]?.last_updated) < midnight;
+    const past = (e) => this._isPast(e, midnight);
     const val = (role, kind) => {
       const daily = role === "steps" || role === "intensity";
       const list = (pick.roles[role] || []).map(({ id: e, w }) => [ftValue(h.states[e], kind) && daily && past(e) ? 0 : ftValue(h.states[e], kind), w]);
       return list.length && list.every(([v]) => v != null) ? list.reduce((sum, [v, w]) => sum + v * w, 0) : null;
     };
-    const about = FT_SOURCES[pick.from.score]?.score ?? (pick.roles.score ? { ...FT_ENERGY, live: false } : null);
+    const told = { score: FT_SOURCES[pick.from.score]?.score, readiness: { ...FT_READY, live: false } }[pick.native.score ?? "score"];
+    const about = pick.roles.score ? (told ?? { ...FT_ENERGY, live: false }) : null;
     let score = null;
     if (about && val("score") != null) score = { ...about, v: val("score"), id: id("score") };
     else if (val("readiness") != null) score = { ...FT_READY, live: false, v: val("readiness"), id: id("readiness") };
     const ids = [...new Set([...(pick.roles.steps || []), ...(pick.roles.intensity || [])].map((x) => x.id).concat(score && !score.live ? [score.id] : []))];
-    const nights = (pick.roles.sleep || []).map((x) => x.id);
+    const nights = ["sleep", "steps_yesterday", "intensity_yesterday"].flatMap((role) => pick.roles[role] || []).map((x) => x.id);
     const key = JSON.stringify([ids, nights, score?.id]);
     if (h.callWS && !this._busy && (this._stale || this._data?.key !== key)) this._fetch(ids, score?.live ? score.id : null, nights, key);
     const data = this._data?.key === key ? this._data : { days: {}, nights: {}, curve: [] };
@@ -247,7 +248,9 @@ class FitnessCard extends ScCard {
     const period = this._config.intensity_period || FT_SOURCES[pick.from.intensity]?.period || "week";
     const goal = this._goal("intensity_goal", val("intensity_goal", "minutes"), this._hass.states[id("intensity")], period === "day" ? 30 : 150);
     const from = ftWeekStart(now, tz, this._hass.locale?.first_weekday);
-    const v = period === "day" ? today : today + ftSum(this._hass, pick.roles.intensity, data.days, "minutes", from, rcDayStart(now, tz), tz);
+    const { day, at } = this._days(pick, "intensity", data, now, tz);
+    let v = today;
+    for (let n = -1; period !== "day" && day(n) >= from; n--) v += at(n) ?? 0;
     const sub = period === "day" ? "" : this._t("today_plus", { n: this._fmt(today) });
     return { today, period, ...this._ring("intensity", v, goal, id("intensity"), this._fmt(v), sub), of: `${this._fmt(goal)} min`, label: this._t(period === "day" ? "intensity" : "intensity_week") };
   }
@@ -270,32 +273,54 @@ class FitnessCard extends ScCard {
     });
   }
 
-  // The last seven days of a ring, how many days in a row its goal was reached, and the week against the one before; null
-  // when the recorder has nothing of it. The minutes of a weekly goal have no goal per day.
-  _week(pick, ring, data, now, tz) {
-    const ids = pick.roles[ring.k];
-    const from = ring.k === "sleep" ? data.nights : data.days;
+  // Not changed since midnight.
+  _isPast(id, midnight) {
+    return Date.parse(this._hass.states[id]?.last_updated) < midnight;
+  }
+
+  // The past days of a role: `day(-1)` is the start of yesterday, `at(-1)` its total, null when unknown.
+  _days(pick, role, data, now, tz) {
     // The midnights are the same until tomorrow, and the time zone makes each one slow to find.
-    const starts = rcMemo((this._memo ||= {}), "starts", [rcDayStart(now, tz), tz], () => new Map());
+    const midnight = rcDayStart(now, tz);
+    const starts = rcMemo((this._memo ||= {}), "starts", [midnight, tz], () => new Map());
     const day = (n) => {
       if (!starts.has(n)) starts.set(n, rcDayStart(now, tz, n));
       return starts.get(n);
     };
-    const kind = ring.k === "steps" ? "" : "minutes";
-    const at = (t) => {
-      const parts = ids.map(({ id, w }) => [from[id]?.get(t), ftFactor(this._hass.states[id], kind) * w]);
-      return parts.every(([v]) => v != null) ? parts.reduce((sum, [v, w]) => sum + v * w, 0) : null;
+    const kind = role === "steps" ? "" : "minutes";
+    const from = role === "sleep" ? data.nights : data.days;
+    const late = pick.roles[`${role}_yesterday`]?.[0]?.id;
+    // The day before told by its own sensor, complete even when the watch synced after midnight: today's state for
+    // yesterday, the last one of each day for the day before it. Unchanged from one day to the next, it was not read again.
+    const told = (n) => {
+      if (!late) return null;
+      if (n === -1) return this._isPast(late, midnight) ? null : ftValue(this._hass.states[late], kind);
+      const v = data.nights[late]?.get(day(n + 1));
+      return v == null || v === data.nights[late].get(day(n)) ? null : v * ftFactor(this._hass.states[late], kind);
     };
+    const at = (n) => {
+      const parts = pick.roles[role].map(({ id, w }) => [from[id]?.get(day(n)), ftFactor(this._hass.states[id], kind) * w]);
+      const kept = parts.every(([v]) => v != null) ? parts.reduce((sum, [v, w]) => sum + v * w, 0) : null;
+      const full = told(n);
+      return full == null ? kept : Math.max(kept ?? 0, full);
+    };
+    return { day, at };
+  }
+
+  // The last seven days of a ring, how many days in a row its goal was reached, and the week against the one before; null
+  // when the recorder has nothing of it. The minutes of a weekly goal have no goal per day.
+  _week(pick, ring, data, now, tz) {
+    const { day, at } = this._days(pick, ring.k, data, now, tz);
     const today = "today" in ring ? ring.today : ring.v;
-    const days = Array.from({ length: 7 }, (_, i) => ({ t: day(i - 6), v: i === 6 ? today : at(day(i - 6)) }));
+    const days = Array.from({ length: 7 }, (_, i) => ({ t: day(i - 6), v: i === 6 ? today : at(i - 6) }));
     if (!days.some((d, i) => i < 6 && d.v != null)) return null;
     const goal = ring.period === "week" ? 0 : ring.goal;
     // A day under way does not break the row: it counts once the goal is reached.
     let row = goal && today >= goal ? 1 : 0;
-    for (let n = 1; goal && n < FT_DAYS && at(day(-n)) >= goal; n++) row++;
+    for (let n = 1; goal && n < FT_DAYS && at(-n) >= goal; n++) row++;
     // Seven whole days on each side: today is not over.
     const mean = (first) => {
-      const known = Array.from({ length: 7 }, (_, i) => at(day(first + i))).filter((v) => v != null);
+      const known = Array.from({ length: 7 }, (_, i) => at(first + i)).filter((v) => v != null);
       return known.length > 3 ? known.reduce((a, b) => a + b, 0) / known.length : null;
     };
     const avg = mean(-7);
