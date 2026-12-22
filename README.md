@@ -168,7 +168,7 @@ type: custom:fitness-mini-card
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
-| `animations` | boolean | `true` | Both: the runner's stride |
+| `animations` | boolean | `true` | Both: the rings filling up and the runner's stride |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
 
@@ -221,12 +221,12 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 
 ### Animations
 
-**The runner** runs along the trail (still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
+**The rings** fill up to their values when the card comes into view, the second lap after the first. **The runner** runs along the trail (both still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
 
-| Runner |
-|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner.gif" alt="Runner" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner-dark.gif" alt="Runner, dark" width="400"> |
+| Rings | Runner |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-rings.gif" alt="Rings" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner.gif" alt="Runner" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-rings-dark.gif" alt="Rings, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner-dark.gif" alt="Runner, dark" width="400"> |
 
 ### Fitness mini
 

@@ -8,7 +8,7 @@
 - **Sets and reps** of a strength workout in the latest activities.
 - **The week of each ring**: tap the steps, the intensity or the sleep. With the **days in a row** at the goal and the average against the week before.
 - **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max, the stress…
-- **A second lap** of the ring beyond the goal.
+- The rings **fill up to their values** when the card comes into view, with a **second lap** beyond the goal.
 - `steps_goal`, `sleep_goal` and `intensity_goal` take an **entity** too, like an `input_number`.
 
 ### Fixes

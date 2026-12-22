@@ -164,6 +164,35 @@ test("beyond the goal, a second lap; a goal from an entity", async () => {
   assert.match(await with_("steps_goal", goal("unavailable")), /\/ 10,000/, "the tracker's own goal meanwhile");
 });
 
+test("the rings fill up once, when the card comes into view", async () => {
+  const { card, html, env } = await make("fitness-card", "watch");
+  assert.doesNotMatch(html(), /class="dial gr/, "no observer: drawn full");
+  let time = 1000;
+  let watch;
+  env.window.performance = { now: () => time };
+  env.window.IntersectionObserver = class {
+    constructor(cb) {
+      watch = cb;
+    }
+    observe() {}
+    disconnect() {}
+  };
+  card.connectedCallback();
+  card._redraw();
+  assert.match(html(), /class="dial gr wait"/);
+  watch([{ isIntersecting: false }]);
+  assert.match(html(), /class="dial gr wait"/);
+  watch([{ isIntersecting: true }]);
+  assert.match(html(), /class="dial gr" style="--gd:-0ms"/);
+  time += 400;
+  card._redraw();
+  assert.match(html(), /--gd:-400ms/, "a redraw goes on");
+  time += 3000;
+  card._redraw();
+  assert.doesNotMatch(html(), /class="dial gr/);
+  card.disconnectedCallback();
+});
+
 test("a measure's month, or its details without statistics", async () => {
   const { card, html } = await make("fitness-card", "watch");
   await card._openMonth("rhr", "sensor.watch_resting_heart_rate");

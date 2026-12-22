@@ -14,6 +14,8 @@ const FT_TREND = 14;
 const FT_DAYS = 60;
 const FT_NIGHTS = 15;
 const FT_MONTH = 30;
+// The rings fill up when the card comes into view (ms, the second lap and the last ring included).
+const FT_GROW = 1900;
 const FT_STEPS = 10000;
 const FT_SLEEP = 480;
 const FT_LATEST = 5;
@@ -363,6 +365,40 @@ class FitnessCard extends ScCard {
     return { v: `${this._fmt(r.f * 100)} %`, text: this._t(r.k), tone: FT_RING[r.k] };
   }
 
+  // The rings start empty and fill up once, when the card comes into view.
+  connectedCallback() {
+    this._grow = null;
+    if (typeof IntersectionObserver === "function") {
+      this._grow = "wait";
+      this._seen ??= new IntersectionObserver((entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        this._seen.disconnect();
+        this._grow = performance.now();
+        this._redraw();
+      });
+      this._seen.observe(this);
+    }
+    super.connectedCallback();
+  }
+
+  disconnectedCallback() {
+    this._seen?.disconnect();
+    super.disconnectedCallback();
+  }
+
+  // The class and style of a drawing whose rings are filling up. A redraw meanwhile (the statistics have come) goes on from
+  // where they were; the mini card zoomed in or out is another drawing, which fills up too.
+  _growing() {
+    if (this._grow == null || !this._animate()) return ["", ""];
+    if (this._grow === "wait") return [" gr wait", ""];
+    if (this._growView !== !!this._zoomed) {
+      if (this._growView != null) this._grow = performance.now();
+      this._growView = !!this._zoomed;
+    }
+    const gone = Math.round(performance.now() - this._grow);
+    return gone < FT_GROW ? [" gr", ` style="--gd:-${gone}ms"`] : ["", ""];
+  }
+
   // Beyond the goal: a second lap over the first, up to twice the goal.
   _lap(r, c, radius) {
     if (!(r.f > 1.005)) return "";
@@ -385,7 +421,8 @@ class FitnessCard extends ScCard {
     const legend = m.rings
       .map((r) => `<button class="lgd" ${r.week && m.week.k !== r.k ? `data-ring="${r.k}" aria-pressed="false"` : `data-id="${rcEsc(r.id)}"`} data-k="r-${r.k}"><span class="lk t-${FT_RING[r.k]}">${rcEsc(r.label ?? this._t(r.k))}</span><span class="lv">${rcEsc(r.text)} <small>/ ${rcEsc(r.of)}</small></span>${r.sub ? `<span class="mut">${rcEsc(r.sub)}</span>` : ""}</button>`)
       .join("");
-    return `<div class="dial"><svg viewBox="0 0 164 164" role="img" aria-label="${rcEsc(`${mid.text} ${mid.v}`)}">${arcs}${alone}<g class="t-${mid.tone}">${mid.icon ? '<path class="bolt" d="M81 58H76L83 44V52H88L81 66V58Z"/>' : ""}</g><text class="dv${mid.v.length > 4 ? " sm" : ""}" x="82" y="93" text-anchor="middle">${rcEsc(mid.v)}</text><text class="dk" x="82" y="108" text-anchor="middle">${rcEsc(mid.text)}</text></svg>${legend ? `<div class="lgs">${legend}</div>` : ""}</div>`;
+    const [cls, style] = this._growing();
+    return `<div class="dial${cls}"${style}><svg viewBox="0 0 164 164" role="img" aria-label="${rcEsc(`${mid.text} ${mid.v}`)}">${arcs}${alone}<g class="t-${mid.tone}">${mid.icon ? '<path class="bolt" d="M81 58H76L83 44V52H88L81 66V58Z"/>' : ""}</g><text class="dv${mid.v.length > 4 ? " sm" : ""}" x="82" y="93" text-anchor="middle">${rcEsc(mid.v)}</text><text class="dk" x="82" y="108" text-anchor="middle">${rcEsc(mid.text)}</text></svg>${legend ? `<div class="lgs">${legend}</div>` : ""}</div>`;
   }
 
   // The score's own section, folded: its curve over 24 h with the night behind, or its last two weeks.
@@ -619,6 +656,13 @@ class FitnessCard extends ScCard {
     .trk { stroke: color-mix(in srgb, var(--primary-text-color) 12%, transparent); }
     .arc { stroke: var(--t); stroke-linecap: round; }
     .lap { stroke: color-mix(in srgb, var(--t) 62%, var(--primary-text-color)); }
+    @keyframes ft-grow { from { stroke-dasharray: 0 999; opacity: 0; } 2% { opacity: 1; } }
+    .gr .arc { animation: ft-grow 1s cubic-bezier(.25,.7,.25,1) var(--gd, 0ms) backwards; }
+    .gr .trk + .arc ~ .trk + .arc { animation-delay: calc(var(--gd, 0ms) + .12s); }
+    .gr .trk + .arc ~ .trk + .arc ~ .trk + .arc { animation-delay: calc(var(--gd, 0ms) + .24s); }
+    .gr .arc.lap { animation-duration: .7s; animation-delay: calc(var(--gd, 0ms) + .9s) !important; }
+    .gr.wait .arc { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) { .gr .arc { animation: none; } }
     .bolt { fill: var(--t); }
     .dv { font-size: 30px; font-weight: 700; fill: var(--primary-text-color); }
     .dv.sm { font-size: 22px; }
@@ -714,7 +758,8 @@ class FitnessMiniCard extends rcMini(FitnessCard, "fitness-mini-card", "") {
     const mid = this._middle(m);
     const f = m.rings.length ? m.rings[0].f : m.score.v / 100;
     const tone = m.rings.length ? FT_RING[m.rings[0].k] : mid.tone;
-    return `<svg class="gauge" viewBox="0 0 54 54" role="img" aria-label="${rcEsc(`${mid.text} ${mid.v}`)}"><circle class="bk" cx="27" cy="27" r="27"/><circle class="trk" cx="27" cy="27" r="22"/>${f > 0 ? `<circle class="arc t-${tone}" cx="27" cy="27" r="22" stroke-dasharray="${(138.23 * Math.min(1, f)).toFixed(1)} 138.2" transform="rotate(-90 27 27)"/>` : ""}${m.rings.length ? this._lap(m.rings[0], 27, 22) : ""}<g class="t-${mid.tone}"><text x="27" y="32.500" text-anchor="middle">${rcEsc(mid.v.replace(/\s*%/, ""))}</text></g></svg>`;
+    const [cls, style] = this._growing();
+    return `<svg class="gauge${cls}"${style} viewBox="0 0 54 54" role="img" aria-label="${rcEsc(`${mid.text} ${mid.v}`)}"><circle class="bk" cx="27" cy="27" r="27"/><circle class="trk" cx="27" cy="27" r="22"/>${f > 0 ? `<circle class="arc t-${tone}" cx="27" cy="27" r="22" stroke-dasharray="${(138.23 * Math.min(1, f)).toFixed(1)} 138.2" transform="rotate(-90 27 27)"/>` : ""}${m.rings.length ? this._lap(m.rings[0], 27, 22) : ""}<g class="t-${mid.tone}"><text x="27" y="32.500" text-anchor="middle">${rcEsc(mid.v.replace(/\s*%/, ""))}</text></g></svg>`;
   }
 
   _miniBody() {
