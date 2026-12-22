@@ -61,6 +61,8 @@ export const FT_SOURCES = {
       vo2: ["vo2_max", "vo2_max_cycling"],
       hrv: ["hrv_last_night_avg", "hrv_weekly_avg"],
       hrv_status: ["hrv_status"],
+      stress: ["avg_stress_level"],
+      stress_status: ["stress_qualifier"],
       calories: ["total_calories"],
       active: ["active_calories"],
       distance: ["total_distance"],
@@ -464,7 +466,7 @@ const ftSeconds = (v) => {
 const ftZones = (list) => (list.some((z) => z > 0) ? list.map((z) => z ?? 0) : null);
 
 // One activity: seconds, meters, bpm; `effect` out of 5; `zones` the time in each of the five heart rate zones.
-const ftActivity = (a) => ({ name: "", type: "", start: null, seconds: null, meters: null, hr: null, climb: null, effect: null, zones: null, ...a });
+const ftActivity = (a) => ({ name: "", type: "", start: null, seconds: null, meters: null, hr: null, climb: null, effect: null, sets: null, reps: null, zones: null, ...a });
 
 const ftGarmin = (a) =>
   ftActivity({
@@ -476,6 +478,8 @@ const ftGarmin = (a) =>
     hr: ftN(a.averageHR),
     climb: ftN(a.elevationGain),
     effect: ftN(a.aerobicTrainingEffect),
+    sets: ftN(a.totalSets),
+    reps: ftN(a.totalReps),
     zones: ftZones([1, 2, 3, 4, 5].map((i) => ftN(a[`hrTimeInZone_${i}`]))),
   });
 

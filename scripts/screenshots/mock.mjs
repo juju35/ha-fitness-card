@@ -1,7 +1,7 @@
 // The mock trackers of the screenshots, animations and tests: a scene per kind of source (a watch with an energy score,
 // a band with a morning recovery, a phone without a score, an app that only knows the activities), the recorder's daily
 // totals and the day's curve. The clock is fixed, so that a capture only changes when the card does.
-export const SCENE_NAMES = ["watch", "drained", "band", "phone", "sport"];
+export const SCENE_NAMES = ["watch", "drained", "older", "band", "phone", "sport"];
 
 const NOW = new Date(2026, 11, 22, 17, 30).getTime();
 const at = (d, h) => new Date(2026, 11, d, Math.floor(h), Math.round((h % 1) * 60)).getTime();
@@ -32,7 +32,7 @@ const MINUTES = [20, 34, 0, 41, 12, 55, 0, 22, 48, 10, 62, 0, 58];
 const ACTIVITIES = [
   { activityId: 1, activityName: "Evening swim", activityType: "lap_swimming", startTime: local(18, 19), duration: 2460, distance: 1500, averageHR: 128 },
   { activityId: 2, activityName: "Long ride", activityType: "road_biking", startTime: local(19, 10.5), duration: 5820, distance: 42300, averageHR: 136, elevationGain: 410 },
-  { activityId: 3, activityName: "Strength", activityType: "strength_training", startTime: local(21, 18.5), duration: 2700, averageHR: 112 },
+  { activityId: 3, activityName: "Strength", activityType: "strength_training", startTime: local(21, 18.5), duration: 2700, averageHR: 112, totalSets: 18, totalReps: 180 },
   { activityId: 4, activityName: "Morning trail run", activityType: "trail_running", startTime: local(22, 7.6), duration: 2657, distance: 8200, averageHR: 148, elevationGain: 164, aerobicTrainingEffect: 3.4, hrTimeInZone_1: 180, hrTimeInZone_2: 720, hrTimeInZone_3: 1080, hrTimeInZone_4: 560, hrTimeInZone_5: 117 },
 ];
 
@@ -77,6 +77,15 @@ const SCENES = {
     });
     g("last_activity_route", "Morning trail run", undefined, { polyline: loop });
     g("last_synced", iso(22, 17.3));
+  },
+  // A watch without a readiness, an HRV nor a sleep score, its small steps goal reached.
+  older: (t) => {
+    const missing = /readiness|status|recovery|hrv|sleep_score|sleep_need|floors|route/;
+    const put = (platform, device, key, state, ...rest) => t.put(platform, device, key, missing.test(key) ? "unknown" : state, ...rest);
+    SCENES.watch({ ...t, put }, { energy: 38, steps: 6420 });
+    t.put("garmin_connect", "Watch", "daily_step_goal", 6000, "steps");
+    t.put("garmin_connect", "Watch", "avg_stress_level", 31);
+    t.put("garmin_connect", "Watch", "stress_qualifier", "balanced");
   },
   drained: (t) => SCENES.watch(t, { energy: 14, ready: 22, steps: 3120, status: "strained" }),
   band: ({ put, series }) => {

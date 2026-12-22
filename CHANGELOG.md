@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 - 2026-12-23
+
+### Features
+- **Choose the measures** and their order with `metrics`, in the visual editor too.
+- **Stress**: Garmin's average of the day and its level, shown by default on a watch without an HRV.
+- **Sets and reps** of a strength workout in the latest activities.
+
+### Fixes
+- The steps goal reached is told under the title when the status shows the energy.
+- The intensity goal is read from the intensity sensor when it has no sensor of its own.
+
 ## 1.0.0 - 2026-12-23
 
 ### Features

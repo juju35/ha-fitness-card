@@ -195,12 +195,33 @@ test("the activities open in place of the week; the route only when asked for", 
   card._open.add("acts");
   card._redraw();
   assert.match(html(), /Evening swim/);
+  assert.match(html(), /Sets: 18 · Reps: 180/);
   assert.match(html(), /class="z5"/);
   assert.doesNotMatch(html(), /class="wk"|class="rt"/);
   const asked = await make("fitness-card", "watch", { config: { show_route: true } });
   asked.card._open.add("acts");
   asked.card._redraw();
   assert.match(asked.html(), /class="rt"/);
+});
+
+test("metrics: the measures chosen, in their order; the unknown ones left out", async () => {
+  const labels = (h) => [...h.matchAll(/class="sl">([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(labels((await make("fitness-card", "watch", { config: { metrics: ["distance", "active", "nope", "rhr"] } })).html()), ["Distance", "Active calories", "Resting HR"]);
+  const all = labels((await make("fitness-card", "watch")).html());
+  assert.deepEqual(labels((await make("fitness-card", "watch", { config: { metrics: [] } })).html()), all);
+  assert.ok(!all.includes("Stress"), "an HRV: no stress by default");
+});
+
+test("a watch with fewer sensors: the stress, the goal told under the title, the goal of the intensity's attribute", async () => {
+  const { hass } = makeHass("older");
+  const states = { ...hass.states, "sensor.watch_intensity_goal": { ...hass.states["sensor.watch_intensity_goal"], state: "unknown" } };
+  const minutes = states["sensor.watch_total_intensity_minutes"];
+  states[minutes.entity_id] = { ...minutes, attributes: { ...minutes.attributes, goal: 200 } };
+  const h = (await make("fitness-card", "older", { states })).html();
+  assert.match(h, /Steady[\s\S]*Steps goal reached/);
+  assert.match(h, /31 <small>\/ 100<\/small><\/span><span class="ss t-green tn">Balanced/);
+  assert.match(h, /\/ 200 min/);
+  assert.doesNotMatch(h, /HRV|unknown/i);
 });
 
 test("a good energy does not hide a low readiness", async () => {

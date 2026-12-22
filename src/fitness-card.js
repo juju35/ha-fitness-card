@@ -43,6 +43,8 @@ const ftScene = (tone, night, animate) => {
 const FT_TONE = { good: "green", middling: "amber", low: "red", goal: "blue", active: "green", stale: "grey", none: "grey" };
 // The measures whose name is the same everywhere.
 const FT_NAMES = { vo2: "VO₂ max", pai: "PAI", ftp: "FTP" };
+// The measures `metrics` chooses from, with their labels, in the order of the card by default.
+const FT_METRICS = { rhr: "rhr", vo2: "", hrv: "hrv", stress: "stress", calories: "calories", active: "active", distance: "distance", recovery: "t_recovery", strain: "strain", load: "load", pai: "", form: "form", stand: "stand", level: "level", ftp: "", streak: "streak", total: "total" };
 const FT_RING = { steps: "blue", intensity: "amber", sleep: "violet" };
 
 // ── Card ─────────────────────────────────────────────────────────────────────
@@ -162,6 +164,8 @@ class FitnessCard extends ScCard {
     const word = this._word(status);
     if (ready != null) return [`${this._t(`t_${m.score?.kind === "recovery" ? "recovery" : "readiness"}`)} ${this._fmt(ready)}`, word].filter(Boolean).join(" · ");
     if (steps && steps.f < 1) return this._t("to_go", { n: this._fmt(steps.goal - steps.v) });
+    // The pill tells the score: the goal reached is told here.
+    if (steps && m.state !== "goal") return this._t("goal_steps");
     if (steps) return this._t("steps_today", { n: this._fmt(steps.v) });
     return m.acts[0] ? [this._actName(m.acts[0]), m.acts[0].start && this._dayName(m.acts[0].start)].filter(Boolean).join(" · ") : (FT_SOURCES[pick.groups[0]?.platform]?.name ?? "");
   }
@@ -198,7 +202,7 @@ class FitnessCard extends ScCard {
     const today = val("intensity", "minutes");
     if (today == null) return null;
     const period = this._config.intensity_period || FT_SOURCES[pick.from.intensity]?.period || "week";
-    const goal = this._goal("intensity_goal", val("intensity_goal", "minutes"), null, period === "day" ? 30 : 150);
+    const goal = this._goal("intensity_goal", val("intensity_goal", "minutes"), this._hass.states[id("intensity")], period === "day" ? 30 : 150);
     const from = ftWeekStart(now, tz, this._hass.locale?.first_weekday);
     const v = period === "day" ? today : today + ftSum(this._hass, pick.roles.intensity, data.days, "minutes", from, rcDayStart(now, tz), tz);
     const sub = period === "day" ? "" : this._t("today_plus", { n: this._fmt(today) });
@@ -365,37 +369,41 @@ class FitnessCard extends ScCard {
     return `<svg class="cv bs" viewBox="0 0 336 92" role="img" aria-label="${rcEsc(this._t("last_14d"))}">${bars}<path class="gd" d="M0 72H336"/><text x="336" y="88" text-anchor="end">${rcEsc(this._t("today"))}</text></svg>`;
   }
 
-  // The measures the source has, each with a line that places it.
+  // The measures the source has, each with a line that places it: the ones of `metrics` in its order, else all of them.
   _tiles(st, val, id) {
     const out = [];
-    const add = (role, label, value, unit = "", line = "", tone = "") => value != null && out.push({ id: id(role), label: label ? this._t(label) : FT_NAMES[role], value, unit, line, tone });
+    const wanted = [this._config.metrics ?? []].flat();
+    const add = (role, value, unit = "", line = "", tone = "") => value != null && out.push({ role, id: id(role), label: FT_METRICS[role] ? this._t(FT_METRICS[role]) : FT_NAMES[role], value, unit, line, tone });
     const num = (role, digits = 0) => (val(role) == null ? null : this._fmt(val(role), digits));
-    add("rhr", "rhr", num("rhr"), "bpm", val("rhr_avg") == null ? "" : this._t("avg7", { v: num("rhr_avg") }));
-    add("vo2", "", num("vo2"));
+    add("rhr", num("rhr"), "bpm", val("rhr_avg") == null ? "" : this._t("avg7", { v: num("rhr_avg") }));
+    add("vo2", num("vo2"));
     const hrv = this._word(st("hrv_status"));
-    add("hrv", "hrv", num("hrv"), "ms", hrv, { balanced: "green", unbalanced: "amber", low: "red", poor: "red" }[st("hrv_status")?.state] ?? "");
+    add("hrv", num("hrv"), "ms", hrv, { balanced: "green", unbalanced: "amber", low: "red", poor: "red" }[st("hrv_status")?.state] ?? "");
+    // Read from the same beats as the HRV: shown by default on a watch without it.
+    const stress = { calm: "green", balanced: "green", stressful: "amber", very_stressful: "red" }[st("stress_status")?.state] ?? "";
+    if (wanted.length || val("hrv") == null) add("stress", num("stress"), "/ 100", this._word(st("stress_status")), stress);
     const kcal = val("calories", "kcal");
     const active = val("active", "kcal");
-    if (kcal) add("calories", "calories", this._fmt(kcal), "kcal", active == null ? "" : this._t("active_v", { v: this._fmt(active) }));
-    else if (active != null) add("active", "active", this._fmt(active), "kcal");
+    if (kcal) add("calories", this._fmt(kcal), "kcal", active == null ? "" : this._t("active_v", { v: this._fmt(active) }));
+    if (active != null && (wanted.length || !kcal)) add("active", this._fmt(active), "kcal");
     const far = val("distance", "meters");
-    if (far != null) add("distance", "distance", ...this._far(far), val("floors") == null ? "" : this._t("floors", { n: num("floors") }));
+    if (far != null) add("distance", ...this._far(far), val("floors") == null ? "" : this._t("floors", { n: num("floors") }));
     const rest = val("recovery", "minutes");
     if (rest != null) {
       const end = (Date.parse(st("recovery").last_updated) || Date.now()) + rest * 6e4;
-      add("recovery", "t_recovery", this._fmt(rest / 60), "h", rest > 0 ? this._t("until", { t: this._when(end) }) : "");
+      add("recovery", this._fmt(rest / 60), "h", rest > 0 ? this._t("until", { t: this._when(end) }) : "");
     }
-    add("strain", "strain", num("strain", 1), "/ 21");
-    add("load", "load", num("load"));
-    add("pai", "", num("pai"));
-    add("form", "form", num("form"));
-    if (val("stand") != null) add("stand", "stand", num("stand"), "h", val("stand_goal") == null ? "" : this._t("of_goal", { v: num("stand_goal") }));
-    add("level", "level", num("level"));
-    add("ftp", "", num("ftp"), "W");
-    add("streak", "streak", num("streak"), this._t("wk"));
+    add("strain", num("strain", 1), "/ 21");
+    add("load", num("load"));
+    add("pai", num("pai"));
+    add("form", num("form"));
+    if (val("stand") != null) add("stand", num("stand"), "h", val("stand_goal") == null ? "" : this._t("of_goal", { v: num("stand_goal") }));
+    add("level", num("level"));
+    add("ftp", num("ftp"), "W");
+    add("streak", num("streak"), this._t("wk"));
     const total = val("total", "meters");
-    if (total != null) add("total", "total", ...this._far(total));
-    return out;
+    if (total != null) add("total", ...this._far(total));
+    return wanted.length ? wanted.map((role) => out.find((x) => x.role === role)).filter(Boolean) : out;
   }
 
   // An hour today, else the weekday and the hour.
@@ -419,7 +427,7 @@ class FitnessCard extends ScCard {
 
   // The figures of an activity in a line: the distance, the time.
   _actLine(a) {
-    return [a.start && this._dayName(a.start), a.meters && this._far(a.meters).join(" "), a.seconds && this._span(a.seconds)].filter(Boolean).join(" · ");
+    return [a.start && this._dayName(a.start), a.meters && this._far(a.meters).join(" "), a.seconds && this._span(a.seconds), a.sets && this._t("sets_n", { n: this._fmt(a.sets) }), a.reps && this._t("reps_n", { n: this._fmt(a.reps) })].filter(Boolean).join(" · ");
   }
 
   _rateHtml(a) {
@@ -446,7 +454,7 @@ class FitnessCard extends ScCard {
 
   _detail(a, route) {
     const far = a.meters ? this._far(a.meters) : null;
-    const cells = [far && [far.join(" "), "distance"], a.seconds && [this._span(a.seconds), "time"], a.hr && [`${this._fmt(a.hr)} bpm`, "avg_hr"], a.climb && [this._miles() ? `${this._fmt(a.climb / 0.3048)} ft` : `${this._fmt(a.climb)} m`, "climb"], a.effect && [this._fmt(a.effect, 1), "effect"]].filter(Boolean);
+    const cells = [far && [far.join(" "), "distance"], a.seconds && [this._span(a.seconds), "time"], a.hr && [`${this._fmt(a.hr)} bpm`, "avg_hr"], a.climb && [this._miles() ? `${this._fmt(a.climb / 0.3048)} ft` : `${this._fmt(a.climb)} m`, "climb"], a.effect && [this._fmt(a.effect, 1), "effect"], a.sets && [this._fmt(a.sets), "sets"], a.reps && [this._fmt(a.reps), "reps"]].filter(Boolean);
     const when = a.start ? `${this._dayName(a.start)}, ${this._clock(a.start)}` : "";
     const sum = a.zones?.reduce((x, y) => x + y, 0);
     const zones = sum ? `<div class="zn" role="img" aria-label="${rcEsc(this._t("zones"))}">${a.zones.map((z, i) => (z > 0 ? `<i class="z${i + 1}" style="flex:${((z / sum) * 100).toFixed(1)}" title="Z${i + 1} · ${rcEsc(`${this._fmt((z / sum) * 100)} %`)}"></i>` : "")).join("")}</div>` : "";
@@ -552,6 +560,7 @@ const ftSchema = (booleans) => (lang) => [
   { name: "steps_goal", selector: { number: { min: 1000, max: 50000, step: 500, mode: "box" } } },
   { name: "sleep_goal", selector: { number: { min: 4, max: 14, step: 0.25, mode: "box", unit_of_measurement: "h" } } },
   { name: "intensity_goal", selector: { number: { min: 5, max: 1500, step: 5, mode: "box", unit_of_measurement: "min" } } },
+  { name: "metrics", selector: { select: { multiple: true, mode: "dropdown", options: Object.entries(FT_METRICS).map(([value, key]) => ({ value, label: key ? rcT(FT_I18N, lang, key) : FT_NAMES[value] })) } } },
   { name: "navigation_path", selector: { navigation: {} } },
   ...rcBooleans("show_title", "show_subtitle", "illustration", "show_energy", "show_measures", "show_activities", "show_route", "show_week", "animations", ...booleans),
   {
@@ -561,7 +570,7 @@ const ftSchema = (booleans) => (lang) => [
   ...rcAdvanced(FT_I18N, lang, "language"),
 ];
 
-const FT_HELPERS = ["devices", "steps_goal", "sleep_goal", "intensity_goal", "show_route", "zoom", "language"];
+const FT_HELPERS = ["devices", "steps_goal", "sleep_goal", "intensity_goal", "metrics", "show_route", "zoom", "language"];
 
 rcRegister(FitnessCard, rcEditor({ card: FitnessCard, helpers: FT_HELPERS, schema: ftSchema([]) }), "Fitness Card", "Energy, steps, sleep and intensity in one dial, the measures, the latest activities and the week, from any watch, ring or phone");
 

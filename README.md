@@ -47,8 +47,8 @@ An illustrated Lovelace card for **your fitness**: the energy you have left, the
 
 - **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring
 - **Your energy over the day**, folded: its curve over 24 hours with the night behind; for a score given once a day, its last two weeks
-- **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, recovery time, strain, training load
-- **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect and **time in each heart rate zone**; the workout planned today when there is one
+- **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, stress, recovery time, strain, training load; **choose them and their order**
+- **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect, sets and reps, and **time in each heart rate zone**; the workout planned today when there is one
 - **The week**: the steps of the last seven days and the days on goal
 - **Status**: ready, take it easy, rest, high or low energy, goal reached, not synced
 - **Illustrated header**: a **runner on a mountain trail**, by day or by night, whose shirt takes the colour of the status
@@ -129,6 +129,13 @@ devices:
   - 77ab21…
 steps_goal: 8000
 
+# The measures to show, in order
+type: custom:fitness-card
+metrics:
+  - rhr
+  - stress
+  - vo2
+
 # Sensors of your own, and nothing else
 type: custom:fitness-card
 entities:
@@ -153,6 +160,7 @@ type: custom:fitness-mini-card
 | `show_subtitle` | boolean | `true` | Both: the line under the title |
 | `show_energy` | boolean | `true` | Both: the curve of the score |
 | `show_measures` | boolean | `true` | Both: the measures |
+| `metrics` | list | all the tracker gives | Both: the measures to show, in this order: [their names](#entities) |
 | `show_activities` | boolean | `true` | Both: the activities |
 | `show_route` | boolean | `false` | Both: the outline of the last activity's route, without a map (Garmin, Strava). It can give away where you live: leave it off on a shared dashboard |
 | `show_week` | boolean | `true` | Both: the steps of the last seven days (put away while the activities are open) |
@@ -172,7 +180,8 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | `score`, `readiness`, `status` | The figure in the middle (out of 100), the readiness and the training status |
 | `steps`, `intensity`, `sleep` | The three rings; `steps_goal`, `intensity_goal` and `sleep_goal` their goals, `sleep_score` the score of the night |
 | `bedtime`, `wake`, `charged`, `drained` | The night behind the curve, and what the day charged and drained |
-| `rhr`, `rhr_avg`, `vo2`, `hrv`, `hrv_status`, `calories`, `active`, `distance`, `floors`, `recovery`, `strain`, `load`, `pai`, `form`, `stand` | The measures |
+| `rhr`, `vo2`, `hrv`, `stress`, `calories`, `active`, `distance`, `recovery`, `strain`, `load`, `pai`, `form`, `stand`, `level`, `ftp`, `streak`, `total` | The measures, by the name `metrics` takes. The stress is shown by default on a watch without an HRV, the active calories under the total ones |
+| `rhr_avg`, `hrv_status`, `stress_status`, `floors`, `stand_goal` | The line under a measure |
 | `sync` | The last sync: over 26 hours ago, the status is *Not synced* |
 
 ### Status
@@ -189,15 +198,15 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 
 ## Screenshots
 
-| A watch | Low energy | A phone |
+| A watch | Low energy | A watch with fewer sensors |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch.png" alt="A watch" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained.png" alt="Low energy" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone.png" alt="A phone" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch-dark.png" alt="A watch, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained-dark.png" alt="Low energy, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone-dark.png" alt="A phone, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch.png" alt="A watch" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained.png" alt="Low energy" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-older.png" alt="A watch with fewer sensors" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch-dark.png" alt="A watch, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained-dark.png" alt="Low energy, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-older-dark.png" alt="A watch with fewer sensors, dark" width="400"> |
 
-| A band | Activities only | Narrow |
-|---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="300"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="300"> |
+| A phone | A band | Activities only | Narrow |
+|---|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone.png" alt="A phone" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone-dark.png" alt="A phone, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
 | Energy of the day | Latest activities, with the route |
 |---|---|
