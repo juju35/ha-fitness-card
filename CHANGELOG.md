@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.1.0 - 2026-12-23
+
+### Features
+- **Choose the measures** and their order with `metrics`, in the visual editor too.
+- **Stress**: Garmin's average of the day and its level, shown by default on a watch without an HRV.
+- **Sets and reps** of a strength workout in the latest activities.
+- **The week of each ring**: tap the steps, the intensity or the sleep. With the **days in a row** at the goal and the average against the week before.
+- **The activities on the energy curve**, next to the night.
+- **Why this readiness**: the parts of Garmin's score, the weakest one first in the summary; and the **usual range of the HRV** under its figure.
+- **The levels of the brands**: high and at its best on top of good, on Garmin's and Oura's own thresholds. Under 51, a Body Battery now reads as low.
+- The share of each heart rate zone is written under the bar.
+- **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max, the stress…
+- The rings **fill up to their values** when the card comes into view, with a **second lap** beyond the goal.
+- `steps_goal`, `sleep_goal` and `intensity_goal` take an **entity** too, like an `input_number`.
+
+### Fixes
+- The steps goal reached is told under the title when the status shows the energy.
+- The intensity goal is read from the intensity sensor when it has no sensor of its own.
+- An account with several devices (the watch, the account, the gear) is one source: nothing is lost between them.
+- Before the first sync of the day, yesterday's steps and intensity are no longer shown as today's, nor counted twice in the week.
+- A sum with a part missing (a sleep stage left disabled, WHOOP, Withings, Apple Health) is no longer shown as a total.
+
 ## 1.0.0 - 2026-12-23
 
 ### Features

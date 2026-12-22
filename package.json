@@ -1,6 +1,6 @@
 {
   "name": "ha-fitness-card",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Illustrated Lovelace card for Home Assistant: energy, steps, intensity and sleep in one dial, the measures, the latest activities and the week, from any watch, ring, band or phone.",
   "repository": {
     "type": "git",

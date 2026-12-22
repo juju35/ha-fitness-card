@@ -13,6 +13,10 @@ const FT_METERS = { m: 1, km: 1000, mi: 1609.344, ft: 0.3048, yd: 0.9144, cm: 0.
 const FT_KCAL = { kcal: 1, Cal: 1, cal: 0.001, kJ: 1 / 4.184, MJ: 1000 / 4.184, J: 1 / 4184, Wh: 0.860421, kWh: 860.421 };
 const FT_UNITS = { minutes: FT_MINUTES, meters: FT_METERS, kcal: FT_KCAL };
 
+// The level of a score, from 0 (low) to 4 (at its best).
+export const FT_LEVELS = ["low", "middling", "good", "high", "prime"];
+export const ftLevel = (v, { low, mid, high = 101, prime = 101 }) => [low, mid, high, prime].filter((x) => v >= x).length;
+
 // How many of `kind` one unit of a sensor is (1 without a unit the card knows).
 export const ftFactor = (st, kind) => FT_UNITS[kind]?.[String(st?.attributes?.unit_of_measurement ?? "").trim()] ?? 1;
 
@@ -33,13 +37,13 @@ export const ftTime = (v) => {
 // preference. A sensor is told by its translation key or, for the integrations without one, by the end of its unique id
 // (or a regular expression on it): neither depends on the language nor on the name given to the entity.
 // A role holding a list of lists adds the sensors up; `[key, weight]` counts one more than once.
-// `score`: the figure in the middle of the dial, out of 100, its name (`kind`) and the levels under which it is low and
-// middling; `live`: it moves through the day (a curve over 24 h), otherwise it is a figure of the morning.
+// `score`: the figure in the middle of the dial, out of 100, its name (`kind`), the levels under which it is low and
+// middling, and from which it is high or at its best, as the brand tells them; `live`: it moves through the day (a curve over 24 h), otherwise it is a figure of the morning.
 // `period`: the intensity minutes count over the week (their usual goal is 150) or over the day (30).
 export const FT_SOURCES = {
   garmin_connect: {
     name: "Garmin Connect",
-    score: { kind: "energy", live: true, low: 25, mid: 50 },
+    score: { kind: "energy", live: true, low: 26, mid: 51, high: 76 },
     roles: {
       score: ["body_battery_most_recent"],
       charged: ["body_battery_charged"],
@@ -61,6 +65,10 @@ export const FT_SOURCES = {
       vo2: ["vo2_max", "vo2_max_cycling"],
       hrv: ["hrv_last_night_avg", "hrv_weekly_avg"],
       hrv_status: ["hrv_status"],
+      hrv_range: ["hrv_baseline"],
+      hrv_week: ["hrv_weekly_avg"],
+      stress: ["avg_stress_level"],
+      stress_status: ["stress_qualifier"],
       calories: ["total_calories"],
       active: ["active_calories"],
       distance: ["total_distance"],
@@ -97,7 +105,7 @@ export const FT_SOURCES = {
   },
   oura: {
     name: "Oura",
-    score: { kind: "readiness", low: 60, mid: 70 },
+    score: { kind: "readiness", low: 60, mid: 70, high: 85 },
     roles: {
       score: ["readiness_score"],
       steps: ["steps"],
@@ -334,7 +342,10 @@ export const ftGroups = (hass, reg) => {
     const source = FT_SOURCES[e.platform];
     if (!source || !/^(sensor|binary_sensor)\./.test(id) || !hass.states[id]) continue;
     const own = reg?.[id];
-    const key = (!source.byDevice && own?.config_entry_id) || e.device_id || e.platform;
+    // An account can have several devices (the watch, the account, a pair of shoes): one source all the same.
+    const dev = hass.devices?.[e.device_id];
+    const entry = own?.config_entry_id ?? dev?.primary_config_entry ?? dev?.config_entries?.[0];
+    const key = (!source.byDevice && entry) || e.device_id || e.platform;
     if (!groups.has(key)) groups.set(key, { key, platform: e.platform, devices: [], found: [] });
     const g = groups.get(key);
     if (e.device_id && !g.devices.includes(e.device_id)) g.devices.push(e.device_id);
@@ -353,8 +364,9 @@ export const ftGroups = (hass, reg) => {
       }
       // Each candidate is a sensor or a sum; the ones the source has, by preference.
       const list = keys
-        .map((k) => (Array.isArray(k) ? k : [k]).map((x) => (Array.isArray(x) ? { id: find(x[0]), w: x[1] } : { id: find(x), w: 1 })).filter((x) => x.id))
-        .filter((l) => l.length);
+        .map((k) => (Array.isArray(k) ? k : [k]).map((x) => (Array.isArray(x) ? { id: find(x[0]), w: x[1] } : { id: find(x), w: 1 })))
+        // A sum with a part missing (a sensor left disabled) would be a wrong figure.
+        .filter((l) => l.every((x) => x.id));
       if (list.length) g.roles[role] = list;
     }
     delete g.found;
@@ -364,7 +376,7 @@ export const ftGroups = (hass, reg) => {
 
 // The sensors of a role now: the first candidate that has a value, else the first one. Told at each update, not once for
 // all: at start-up nothing has a value yet.
-const ftNow = (hass, list) => list.find((l) => l.some((x) => ftKnown(hass.states[x.id]))) ?? list[0];
+const ftNow = (hass, list) => list.find((l) => l.every((x) => ftKnown(hass.states[x.id]))) ?? list[0];
 
 const FT_ORDER = Object.keys(FT_SOURCES);
 
@@ -404,7 +416,8 @@ export const ftPick = (hass, groups, config) => {
     roles[role] = ids;
     from[role] = hass.entities?.[ids[0].id]?.platform ?? "";
   }
-  const dev = hass.devices?.[list[0]?.devices[0]];
+  const main = roles.score ?? roles.steps ?? roles.sleep;
+  const dev = hass.devices?.[(main && hass.entities?.[main[0].id]?.device_id) || list[0]?.devices[0]];
   return { roles, from, slots: list.find((g) => g.slots)?.slots ?? null, groups: list, name: list[0]?.platform === "ha_strava" ? FT_SOURCES.ha_strava.name : dev?.name_by_user || dev?.name || "" };
 };
 
@@ -417,6 +430,16 @@ export const ftDays = (rows, tz) => {
     const t = rcDayStart((typeof r.start === "number" ? r.start : Date.parse(r.start)) + FT_DAY / 2, tz);
     const v = r.change != null && r.change >= 0 ? r.change : (r.max ?? r.state ?? r.mean);
     if (v != null && Number.isFinite(Number(v))) out.set(t, Number(v));
+  }
+  return out;
+};
+
+// The last value of each day, for a figure that is replaced once a day (a night, a resting heart rate).
+export const ftLasts = (rows, tz) => {
+  const out = new Map();
+  for (const r of rows || []) {
+    const v = r.mean ?? r.state;
+    if (v != null) out.set(rcDayStart((typeof r.start === "number" ? r.start : Date.parse(r.start)) + 1000, tz), Number(v));
   }
   return out;
 };
@@ -464,7 +487,7 @@ const ftSeconds = (v) => {
 const ftZones = (list) => (list.some((z) => z > 0) ? list.map((z) => z ?? 0) : null);
 
 // One activity: seconds, meters, bpm; `effect` out of 5; `zones` the time in each of the five heart rate zones.
-const ftActivity = (a) => ({ name: "", type: "", start: null, seconds: null, meters: null, hr: null, climb: null, effect: null, zones: null, ...a });
+const ftActivity = (a) => ({ name: "", type: "", start: null, seconds: null, meters: null, hr: null, climb: null, effect: null, sets: null, reps: null, zones: null, ...a });
 
 const ftGarmin = (a) =>
   ftActivity({
@@ -476,6 +499,8 @@ const ftGarmin = (a) =>
     hr: ftN(a.averageHR),
     climb: ftN(a.elevationGain),
     effect: ftN(a.aerobicTrainingEffect),
+    sets: ftN(a.totalSets),
+    reps: ftN(a.totalReps),
     zones: ftZones([1, 2, 3, 4, 5].map((i) => ftN(a[`hrTimeInZone_${i}`]))),
   });
 

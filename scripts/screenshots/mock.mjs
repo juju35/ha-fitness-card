@@ -1,7 +1,7 @@
 // The mock trackers of the screenshots, animations and tests: a scene per kind of source (a watch with an energy score,
 // a band with a morning recovery, a phone without a score, an app that only knows the activities), the recorder's daily
 // totals and the day's curve. The clock is fixed, so that a capture only changes when the card does.
-export const SCENE_NAMES = ["watch", "drained", "band", "phone", "sport"];
+export const SCENE_NAMES = ["watch", "drained", "older", "band", "phone", "sport"];
 
 const NOW = new Date(2026, 11, 22, 17, 30).getTime();
 const at = (d, h) => new Date(2026, 11, d, Math.floor(h), Math.round((h % 1) * 60)).getTime();
@@ -25,14 +25,18 @@ export const pageScript = () => `(() => {
   };
 })();`;
 
+// The hours slept of the 14 nights before the last one, and a resting heart rate slowly going down over a month.
+const NIGHTS = [6.9, 7.4, 7.1, 6.6, 7.8, 8.2, 7.0, 7.3, 6.8, 7.6, 8.1, 8.4, 7.2, 6.7];
+const HEART = Array.from({ length: 29 }, (_, i) => 56 - i * 0.12 + 1.3 * Math.sin(i * 1.3));
 // The steps and the intensity minutes of the 13 days before today (Monday was yesterday).
-const STEPS = [7210, 9840, 11200, 6480, 8900, 12300, 5100, 6900, 10450, 7600, 10980, 5300, 8100];
+const EARLIER = Array.from({ length: 20 }, (_, i) => Math.round(7600 + 2300 * Math.sin(i * 1.7)));
+const STEPS = [...EARLIER, 7210, 9840, 11200, 6480, 8900, 12300, 5100, 6900, 10450, 7600, 10980, 5300, 8100];
 const MINUTES = [20, 34, 0, 41, 12, 55, 0, 22, 48, 10, 62, 0, 58];
 
 const ACTIVITIES = [
   { activityId: 1, activityName: "Evening swim", activityType: "lap_swimming", startTime: local(18, 19), duration: 2460, distance: 1500, averageHR: 128 },
   { activityId: 2, activityName: "Long ride", activityType: "road_biking", startTime: local(19, 10.5), duration: 5820, distance: 42300, averageHR: 136, elevationGain: 410 },
-  { activityId: 3, activityName: "Strength", activityType: "strength_training", startTime: local(21, 18.5), duration: 2700, averageHR: 112 },
+  { activityId: 3, activityName: "Strength", activityType: "strength_training", startTime: local(21, 18.5), duration: 2700, averageHR: 112, totalSets: 18, totalReps: 180 },
   { activityId: 4, activityName: "Morning trail run", activityType: "trail_running", startTime: local(22, 7.6), duration: 2657, distance: 8200, averageHR: 148, elevationGain: 164, aerobicTrainingEffect: 3.4, hrTimeInZone_1: 180, hrTimeInZone_2: 720, hrTimeInZone_3: 1080, hrTimeInZone_4: 560, hrTimeInZone_5: 117 },
 ];
 
@@ -46,7 +50,7 @@ const SCENES = {
     series.history["sensor.watch_body_battery_most_recent"] = curve(energy);
     g("body_battery_charged", 69, "%");
     g("body_battery_drained", 52, "%");
-    g("training_readiness", ready, "%");
+    g("training_readiness", ready, "%", { sleepScoreFactorPercent: 82, recoveryTimeFactorPercent: ready < 50 ? 21 : 68, hrvFactorPercent: 91, acwrFactorPercent: ready < 50 ? 34 : 47, sleepHistoryFactorPercent: 74, stressHistoryFactorPercent: 80 });
     g("training_status", status);
     g("recovery_time", 14, "h");
     g("total_steps", steps, "steps");
@@ -62,7 +66,9 @@ const SCENES = {
     g("last_7_days_avg_resting_heart_rate", 54, "bpm");
     g("vo2_max", 47);
     g("hrv_last_night_avg", 58, "ms");
+    g("hrv_weekly_avg", 60, "ms");
     g("hrv_status", "balanced");
+    g("hrv_baseline", 44, "ms", { lowUpper: 44, balancedLow: 49, balancedUpper: 66 });
     g("total_calories", 2140, "kcal");
     g("active_calories", 612, "kcal");
     g("total_distance", 6400, "m");
@@ -78,6 +84,15 @@ const SCENES = {
     g("last_activity_route", "Morning trail run", undefined, { polyline: loop });
     g("last_synced", iso(22, 17.3));
   },
+  // A watch without a readiness, an HRV nor a sleep score, its small steps goal reached.
+  older: (t) => {
+    const missing = /readiness|status|recovery|hrv|sleep_score|sleep_need|floors|route/;
+    const put = (platform, device, key, state, ...rest) => t.put(platform, device, key, missing.test(key) ? "unknown" : state, ...rest);
+    SCENES.watch({ ...t, put }, { energy: 38, steps: 6420 });
+    t.put("garmin_connect", "Watch", "daily_step_goal", 6000, "steps");
+    t.put("garmin_connect", "Watch", "avg_stress_level", 31);
+    t.put("garmin_connect", "Watch", "stress_qualifier", "balanced");
+  },
   drained: (t) => SCENES.watch(t, { energy: 14, ready: 22, steps: 3120, status: "strained" }),
   band: ({ put, series }) => {
     const w = (key, state, unit, attributes) => put("whoop", "Band", `latest_${key}`, state, unit, attributes, true);
@@ -89,7 +104,7 @@ const SCENES = {
     w("cycle_score_kilojoule", 9870, "kJ");
     w("sleep_score_sleep_performance_percentage", 88, "%");
     for (const [stage, h] of [["light_sleep", 3.7], ["slow_wave_sleep", 1.6], ["rem_sleep", 1.9]]) w(`sleep_score_stage_summary_total_${stage}_time_milli`, h * 36e5, "ms");
-    w("sleep_score_sleep_needed_baseline_milli", 7.75 * 36e5, "ms");
+    for (const [part, h] of [["baseline", 7.75], ["need_from_sleep_debt", 0.4], ["need_from_recent_strain", 0.3], ["need_from_recent_nap", -0.45]]) w(`sleep_score_sleep_needed_${part}_milli`, h * 36e5, "ms");
     put("whoop", "Band", "whoop_workout_overview", "cycling", undefined, { sport_name: "cycling", start: iso(22, 12.2), end: iso(22, 13.4) }, true);
     w("workout_score_distance_meter", 31200, "m");
     w("workout_score_average_heart_rate", 141, "bpm");
@@ -138,14 +153,20 @@ export const setup = (s) => {
     const when = new Date(NOW - 12e5).toISOString();
     states[id] = { entity_id: id, state: String(state), attributes: { friendly_name: `${device} ${key}`, unit_of_measurement: unit, ...attributes }, last_changed: when, last_updated: when };
     entities[id] = { entity_id: id, device_id: dev, platform, ...(uid ? {} : { translation_key: key }) };
-    devices[dev] = { id: dev, name: device };
+    devices[dev] = { id: dev, name: device, primary_config_entry: platform };
     registry.push({ entity_id: id, platform, device_id: dev, config_entry_id: platform, unique_id: uid ? `abc_${key}` : `abc-${registry.length}` });
   };
   SCENES[s.scene]({ put, series });
-  const days = (list) => list.map((v, i) => ({ start: new Date(2026, 11, 9 + i).getTime(), change: v, max: v }));
+  const days = (list) => list.map((v, i) => ({ start: new Date(2026, 11, 22 - list.length + i).getTime(), change: v, max: v, mean: v }));
   const stats = Object.fromEntries(Object.entries(series.stats).map(([id, list]) => [id, days(list)]));
   for (const id of Object.keys(states)) {
     if (/_(total|health)_steps$/.test(id)) stats[id] = days(STEPS);
+    if (/sleep_duration$/.test(id)) {
+      const unit = states[id].attributes.unit_of_measurement === "h" ? 1 : 60;
+      // The night before until the sync of the morning.
+      stats[id] = NIGHTS.flatMap((v, i) => [[1, NIGHTS[i - 1] ?? v], [23, v]].map(([h, x]) => ({ start: new Date(2026, 11, 8 + i, h).getTime(), mean: x * unit })));
+    }
+    if (/_resting_heart_rate$/.test(id)) stats[id] = days(HEART);
     if (/intensity_minutes$|exercise_time$/.test(id)) stats[id] = days(MINUTES);
   }
   return {

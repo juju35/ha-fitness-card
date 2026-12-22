@@ -45,12 +45,15 @@ An illustrated Lovelace card for **your fitness**: the energy you have left, the
 
 ## Features
 
-- **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring
-- **Your energy over the day**, folded: its curve over 24 hours with the night behind; for a score given once a day, its last two weeks
-- **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, recovery time, strain, training load
-- **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect and **time in each heart rate zone**; the workout planned today when there is one
-- **The week**: the steps of the last seven days and the days on goal
-- **Status**: ready, take it easy, rest, high or low energy, goal reached, not synced
+- **One dial**: the score of the day in the middle, and a ring each for the **steps**, the **intensity minutes** and the **sleep**, against your goals; what the tracker does not measure has no ring. Beyond a goal, a **second lap** starts
+- **Your energy over the day**, folded: its curve over 24 hours, with the **night and the activities** marked on it; for a score given once a day, its last two weeks
+- **Why this readiness**, folded: its parts (sleep, recovery, HRV, load, stress), the weakest one in the summary (Garmin)
+- **The usual range of the HRV** under its figure, with the average of the week in it, as Garmin tells the status
+- **The measures** the tracker has: resting heart rate, VO₂ max, HRV, calories, distance and floors, stress, recovery time, strain, training load; **choose them and their order**
+- **The latest activities**: a tap opens the last five, the last one with its pace, heart rate, climb, training effect, sets and reps, and **time in each heart rate zone**, with their share; the workout planned today when there is one
+- **The week of each ring**: tap the steps, the intensity or the sleep for its last seven days, the days on goal and **in a row**, and the average against the week before
+- **30 days of a measure**: tap the resting heart rate, the HRV, the VO₂ max or the stress for its trend
+- **Status**: from rest to at your best, on the levels of the brand; high or low energy, goal reached, not synced
 - **Illustrated header**: a **runner on a mountain trail**, by day or by night, whose shirt takes the colour of the status
 - **No set-up**: 15 integrations recognised, whatever the language of the entities; **mix several devices** (the watch for the sleep, the phone for the steps)
 - **Mini card**: the header and its gauge; the zoom button opens the full card in place
@@ -64,10 +67,10 @@ The card shows what each of these integrations gives, and leaves out the rest. A
 |:---:|---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/garmin.png" alt="Garmin Connect" height="16"></picture> | [Garmin Connect](https://github.com/cyberjunky/home-assistant-garmin_connect) (custom) | Body Battery and its curve, readiness, steps, weekly intensity, sleep, all the measures, the latest activities with their zones, the workout planned |
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/google_health.png" alt="Google Health" height="16"> | [Google Health](https://www.home-assistant.io/integrations/google_health/) (built in) | Fitbit, Pixel Watch and others: steps, active zone minutes, sleep, resting heart rate, HRV, calories, distance, floors |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/withings.png" alt="Withings" height="16"> | [Withings](https://www.home-assistant.io/integrations/withings/) (built in) | Steps, intensity, sleep and its score, calories, distance, the last workout |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/withings.png" alt="Withings" height="16"> | [Withings](https://www.home-assistant.io/integrations/withings/) (built in) | Steps, sleep and its score, calories, distance, the last workout; intensity once its *moderate* and *intense* duration sensors are enabled |
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/home_assistant.png" alt="Home Assistant app" height="16"> | [Home Assistant app](https://www.home-assistant.io/integrations/mobile_app/) (built in) | Apple Health and Android's Health Connect: steps, exercise minutes, sleep, heart rate, HRV, VO₂ max, calories, stand hours |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/oura.png" alt="Oura" height="16"></picture> | [Oura](https://github.com/louispires/Oura-Home-Assistant-Integration) (custom) | Readiness and its trend, steps, intensity, sleep, HRV, calories, the last workout |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop.png" alt="WHOOP" height="16"></picture> | [WHOOP](https://github.com/prankstr/hassio-whoop) (custom) | Recovery and its trend, sleep against the sleep needed, day strain, HRV, calories, the last workout with its zones once its *Workout Overview* sensor is enabled |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/whoop.png" alt="WHOOP" height="16"></picture> | [WHOOP](https://github.com/prankstr/hassio-whoop) (custom) | Recovery and its trend, day strain, HRV, resting heart rate; with the sensors that WHOOP leaves disabled: sleep against the sleep needed (the stages and the *Sleep Needed* sensors), calories, the last workout (*Workout Overview*) and its zones |
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/suunto.png" alt="Suunto" height="16"> | [Suunto](https://github.com/MichalZaniewicz/ha-suunto) (custom) | Readiness, steps, sleep, recovery time, HRV, VO₂ max, the latest workouts |
 | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/polar.png" alt="Polar" height="16"> | [Polar](https://github.com/Aohzan/hass-polar) (custom) | Steps, sleep and its score, cardio load, HRV, calories, the latest exercises |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman-dark.png"><img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/images/ultrahuman.png" alt="Ultrahuman" height="16"></picture> | [Ultrahuman](https://github.com/anant-j/Ultrahuman) (custom) | Recovery and its trend, steps, sleep, HRV, VO₂ max |
@@ -129,6 +132,13 @@ devices:
   - 77ab21…
 steps_goal: 8000
 
+# The measures to show, in order
+type: custom:fitness-card
+metrics:
+  - rhr
+  - stress
+  - vo2
+
 # Sensors of your own, and nothing else
 type: custom:fitness-card
 entities:
@@ -145,21 +155,22 @@ type: custom:fitness-mini-card
 | `devices` | list | the first tracker found | Both: the trackers of one person; the first that has a figure gives it. An activity app that makes a device per activity (Strava) needs only one of them |
 | `entities` | map | found | Both, YAML only: a sensor for a [role](#entities), in place of the one found. Without `devices`, the other figures come from the devices of these sensors only |
 | `title` | string | the device's name | Card title |
-| `steps_goal` | number | the tracker's, else `10000` | Both: steps per day |
-| `sleep_goal` | number | the tracker's, else `8` | Both: hours of sleep per night |
-| `intensity_goal` | number | the tracker's, else `150` a week (`30` a day for a phone) | Both: intensity minutes |
+| `steps_goal` | number or entity | the tracker's, else `10000` | Both: steps per day. The three goals also take an entity (YAML only), like an `input_number` that an automation moves |
+| `sleep_goal` | number or entity | the tracker's, else `8` | Both: hours of sleep per night |
+| `intensity_goal` | number or entity | the tracker's, else `150` a week (`30` a day for a phone) | Both: intensity minutes |
 | `intensity_period` | string | by tracker | Both, YAML only: `week` or `day`, what the intensity goal counts over |
 | `show_title` | boolean | `true` | Both: show the title |
 | `show_subtitle` | boolean | `true` | Both: the line under the title |
-| `show_energy` | boolean | `true` | Both: the curve of the score |
+| `show_energy` | boolean | `true` | Both: the curve of the score and the parts of the readiness |
 | `show_measures` | boolean | `true` | Both: the measures |
-| `show_activities` | boolean | `true` | Both: the activities |
+| `metrics` | list | all the tracker gives | Both: the measures to show, in this order: [their names](#entities) |
+| `show_activities` | boolean | `true` | Both: the activities, on the curve of the energy too |
 | `show_route` | boolean | `false` | Both: the outline of the last activity's route, without a map (Garmin, Strava). It can give away where you live: leave it off on a shared dashboard |
-| `show_week` | boolean | `true` | Both: the steps of the last seven days (put away while the activities are open) |
+| `show_week` | boolean | `true` | Both: the last seven days of a ring (put away while the activities are open) |
 | `navigation_path` | string | | Both: a tap on the header opens this dashboard path |
 | `illustration` | boolean | `true` | Both: the illustrated header (`false`: the classic header) |
 | `illustration_theme` | string | `auto` | Both: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
-| `animations` | boolean | `true` | Both: the runner's stride |
+| `animations` | boolean | `true` | Both: the rings filling up and the runner's stride |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
 
@@ -172,7 +183,8 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | `score`, `readiness`, `status` | The figure in the middle (out of 100), the readiness and the training status |
 | `steps`, `intensity`, `sleep` | The three rings; `steps_goal`, `intensity_goal` and `sleep_goal` their goals, `sleep_score` the score of the night |
 | `bedtime`, `wake`, `charged`, `drained` | The night behind the curve, and what the day charged and drained |
-| `rhr`, `rhr_avg`, `vo2`, `hrv`, `hrv_status`, `calories`, `active`, `distance`, `floors`, `recovery`, `strain`, `load`, `pai`, `form`, `stand` | The measures |
+| `rhr`, `vo2`, `hrv`, `stress`, `calories`, `active`, `distance`, `recovery`, `strain`, `load`, `pai`, `form`, `stand`, `level`, `ftp`, `streak`, `total` | The measures, by the name `metrics` takes. The stress is shown by default on a watch without an HRV, the active calories under the total ones |
+| `rhr_avg`, `hrv_status`, `hrv_range` (its `balancedLow` and `balancedUpper` attributes), `hrv_week`, `stress_status`, `floors`, `stand_goal` | The line under a measure |
 | `sync` | The last sync: over 26 hours ago, the status is *Not synced* |
 
 ### Status
@@ -180,38 +192,49 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 | Status | When |
 |---|---|
 | Not synced | The last sync is over 26 hours old |
-| Low energy / Rest | The score, or Garmin's readiness, is low: under 25 (34 for WHOOP, Suunto, Ultrahuman and Intervals.icu, 60 for Oura) |
-| Steady / Take it easy | One of them is middling: under 50 (67, 70 for Oura) |
+| Drained, Low energy / Rest, Take it easy | The score, or Garmin's readiness, is low: see the levels below |
 | Goal reached | The steps goal is reached |
-| High energy / Ready | The score is good |
+| Steady, High energy / Ready, In good shape, At your best | The score is good, the words of the readiness first |
 | On the move | A tracker without a score, the goal not reached yet |
 | No data | The sensors have no value |
 
+| Level from | Red | Amber | Green | Blue | Violet |
+|---|---|---|---|---|---|
+| Garmin's Body Battery | 0 | 26 | 51 | 76 | |
+| Garmin's readiness | 0 | 25 | 50 | 75 | 95 |
+| Oura | 0 | 60 | 70 | 85 | |
+| WHOOP, Suunto, Ultrahuman, Intervals.icu | 0 | 34 | 67 | | |
+
 ## Screenshots
 
-| A watch | Low energy | A phone |
+| A watch | Low energy | A watch with fewer sensors |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch.png" alt="A watch" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained.png" alt="Low energy" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone.png" alt="A phone" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch-dark.png" alt="A watch, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained-dark.png" alt="Low energy, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone-dark.png" alt="A phone, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch.png" alt="A watch" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained.png" alt="Low energy" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-older.png" alt="A watch with fewer sensors" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-watch-dark.png" alt="A watch, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-drained-dark.png" alt="Low energy, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-older-dark.png" alt="A watch with fewer sensors, dark" width="400"> |
 
-| A band | Activities only | Narrow |
+| A phone | A band | Activities only | Narrow |
+|---|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone.png" alt="A phone" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-phone-dark.png" alt="A phone, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="300"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="300"> |
+
+| Energy of the day | Why this readiness | Latest activities, with the route |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band.png" alt="A band" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport.png" alt="Activities only" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow.png" alt="Narrow" width="300"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-band-dark.png" alt="A band, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sport-dark.png" alt="Activities only, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-narrow-dark.png" alt="Narrow, dark" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy.png" alt="Energy of the day" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-readiness.png" alt="Why this readiness" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities.png" alt="Latest activities, with the route" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy-dark.png" alt="Energy of the day, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-readiness-dark.png" alt="Why this readiness, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities-dark.png" alt="Latest activities, with the route, dark" width="400"> |
 
-| Energy of the day | Latest activities, with the route |
+| The week of a ring | 30 days of a measure |
 |---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy.png" alt="Energy of the day" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities.png" alt="Latest activities, with the route" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-energy-dark.png" alt="Energy of the day, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-activities-dark.png" alt="Latest activities, with the route, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sleep-week.png" alt="The week of a ring" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-month.png" alt="30 days of a measure" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-sleep-week-dark.png" alt="The week of a ring, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-month-dark.png" alt="30 days of a measure, dark" width="400"> |
 
 ### Animations
 
-**The runner** runs along the trail (still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
+**The rings** fill up to their values once, when the card comes into view, the second lap after the first. **The runner** runs along the trail (both still with `animations: false`, when nothing was synced, or when the system asks for reduced motion).
 
-| Runner |
-|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner.gif" alt="Runner" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner-dark.gif" alt="Runner, dark" width="400"> |
+| Rings | Runner |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-rings.gif" alt="Rings" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner.gif" alt="Runner" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-rings-dark.gif" alt="Rings, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-fitness-card/main/screenshots/fitness-runner-dark.gif" alt="Runner, dark" width="400"> |
 
 ### Fitness mini
 
@@ -226,7 +249,10 @@ A role takes a sensor, or a list of sensors to add up; `{ entity: sensor.x, weig
 - **The figure in the middle**: Body Battery, readiness or recovery, else the share of the steps goal
 - **Intensity**: a vigorous minute counts twice. The week starts on the first day of your profile, Monday by default: the past days come from the statistics, today from the sensor
 - **Pace** for a run, a walk or a hike, per 100 m for a swim, speed for a ride
-- **Requests**: 14 days of daily statistics (`recorder/statistics_during_period`) and, for a score that moves through the day, 24 hours of history (`history/history_during_period`), at first and every 10 minutes
+- **A tap** on a ring opens its week, a second one its details; a tap on a measure opens its 30 days, or its details when the recorder keeps no statistics of it. A tap elsewhere puts them away
+- **Days in a row**: against today's goal, over the last 60 days at most; the day under way counts once its goal is reached
+- **A night** is the last value of its day: before the sync of the morning, the sensor still has the night before
+- **Requests**: 60 days of daily statistics and 15 days of hourly ones for the sleep (`recorder/statistics_during_period`) and, for a score that moves through the day, 24 hours of history (`history/history_during_period`), at first and every 10 minutes
 - The card shows what the trackers record; it gives no medical advice
 
 ## Development
