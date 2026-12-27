@@ -613,13 +613,13 @@ class FitnessCard extends ScCard {
     super._wire(key);
     const root = this.shadowRoot;
     for (const b of root.querySelectorAll("[data-ring]") || [])
-      b.addEventListener("click", () => {
+      rcOn(b, "click", () => {
         this._ringOf = b.dataset.ring;
         this._open.delete("acts");
         this._redraw();
       });
     for (const b of root.querySelectorAll("[data-more]") || [])
-      b.addEventListener("click", () => (b.dataset.trend ? this._openMonth(b.dataset.trend, b.dataset.more) : rcMoreInfo(this, b.dataset.more)));
+      rcOn(b, "click", () => (b.dataset.trend ? this._openMonth(b.dataset.trend, b.dataset.more) : rcMoreInfo(this, b.dataset.more)));
   }
 
   _unfolded() {
