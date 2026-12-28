@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Weight and body fat**, from Garmin, Withings, Google Health, Health Connect, WHOOP (weight), Polar (weight), Intervals.icu (weight), HealthSync, or any scale listed in `entities`: the change over 30 days and the last weigh-in (#11).
+- **Curve of the weight and the body fat** on a tap: 30 days, 2 months, 6 months or a year, from one weigh-in to the next, on a scale that fits the values (#11).
+- `show_weight` keeps the curve of the weight open; `weight_goal` draws a goal on it (#11).
+
 ## 1.1.4 - 2026-12-27
 
 ### Fixes

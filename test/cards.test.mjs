@@ -465,3 +465,82 @@ test("mini card: the header alone, the score in its gauge; names escaped", async
   const states = Object.fromEntries(Object.entries(hass.states).map(([id, s]) => [id, s.state === "Lunch run" ? { ...s, state: "<i>x</i>" } : s]));
   assert.doesNotMatch((await make("fitness-card", "sport", { states })).html(), /<i>x/);
 });
+
+test("the weight and the body fat, by integration", () => {
+  for (const [platform, sensors, weight, fat, options] of [
+    ["garmin_connect", { weight: [72], body_fat: [18] }, "weight", "body_fat"],
+    ["withings", { weight_kg: [72], fat_ratio_pct: [18], weight_goal: [70] }, "weight_kg", null, { byId: true }],
+    ["mobile_app", { health_connect_weight: [72], health_connect_lean_body_mass: [55], health_connect_body_fat: [18] }, "health_connect_weight", "health_connect_body_fat", { byId: true }],
+    ["whoop", { body_measurement_weight_kilogram: [72] }, "body_measurement_weight_kilogram", null, { byId: true }],
+    ["healthsync", { weight: [72], bodyFatPercentage: [18] }, "weight", "bodyfatpercentage", { byId: true }],
+  ]) {
+    const p = pick(home(platform, sensors, options));
+    assert.deepEqual([ids(p, "weight"), ids(p, "body_fat")], [[`sensor.x_${weight}`], fat && [`sensor.x_${fat}`]], platform);
+  }
+  assert.deepEqual(ids(pick(home("withings", { fat_ratio: [18] })), "body_fat"), ["sensor.x_fat_ratio"]);
+});
+
+test("a scale in `entities` does not leave the watch out", () => {
+  const watch = home("garmin_connect", { total_steps: [100] });
+  const own = pick(watch, { entities: { weight: "sensor.scale", body_fat: "sensor.fat" } });
+  assert.deepEqual([ids(own, "steps"), ids(own, "weight")], [["sensor.x_total_steps"], ["sensor.scale"]]);
+  assert.deepEqual(ids(pick(watch, { entities: { weight: "sensor.scale", steps: "sensor.other" } }), "steps"), ["sensor.other"]);
+});
+
+test("weigh-ins: the days that repeat the last weight are left out", () => {
+  assert.deepEqual(json(ft.ftWeighIns([[1, 72], [2, 72], [3, 71.5], [4, 71.5], [5, 72]])), [[1, 72], [3, 71.5], [5, 72]]);
+  assert.deepEqual(json(ft.ftWeighIns([])), []);
+});
+
+test("the weight: its change, the last weigh-in, its curve over any period", async () => {
+  const { card, html, hass } = await make("fitness-card", "scale");
+  assert.match(html(), /Weight<\/span><span class="sv">72\.4 <small>kg<\/small><\/span><span class="ss">-0\.\d kg in 30 days/);
+  assert.match(html(), /Body fat[\s\S]*18\.6 <small>%[\s\S]*Weighed 2 days ago/);
+  assert.doesNotMatch(html(), /class="per"/);
+  await card._openMonth("weight", "sensor.watch_weight");
+  assert.match(html(), /Weight · last 30 days[\s\S]*class="per"/);
+  assert.doesNotMatch(html(), /class="gw"/);
+  const daily = (days) => {
+    const { period, start_time } = hass.ws.at(-1);
+    return [period, Math.round((Date.UTC(2026, 11, 22) - Date.parse(start_time)) / 864e5) >= days - 2];
+  };
+  for (const [days, title, period] of [[61, "2 months", "hour"], [183, "6 months", "day"], [365, "1 year", "day"]]) {
+    await card._setPeriod(days);
+    assert.ok(html().includes(`Weight · ${title}`), title);
+    assert.deepEqual(daily(days), [period, true]);
+  }
+  await card._openMonth("body_fat", "sensor.watch_body_fat");
+  assert.match(html(), /Body fat · last 30 days/);
+  card._foldAll();
+  assert.doesNotMatch(html(), /class="per"/);
+});
+
+test("the goal of the weight: a line when close, a text when far; in the unit of the sensor", async () => {
+  const draw = async (config, states = {}) => {
+    const { hass } = makeHass("scale");
+    return (await make("fitness-card", "scale", { config: { show_weight: true, ...config }, states: { ...hass.states, ...states } })).html();
+  };
+  assert.match(await draw({ weight_goal: 72 }), /class="gw"[\s\S]*Goal 72\.0 kg/);
+  const far = await draw({ weight_goal: 60 });
+  assert.doesNotMatch(far, /class="gw"/);
+  assert.match(far, /class="wn">Goal 60\.0 kg/);
+  const pounds = { "input_number.goal": { state: "158.7", attributes: { unit_of_measurement: "lb" } } };
+  assert.match(await draw({ weight_goal: "input_number.goal" }, pounds), /Goal 72\.0 kg/);
+  assert.doesNotMatch(await draw({ weight_goal: "input_number.gone" }), /Goal \d/);
+});
+
+test("show_weight: the curve stays, with or without the measures", async () => {
+  const { card, html } = await make("fitness-card", "scale", { config: { show_weight: true, show_measures: false } });
+  assert.match(html(), /Weight · last 30 days/);
+  assert.doesNotMatch(html(), /class="g3/);
+  await card._setPeriod(365);
+  card._foldAll();
+  assert.match(html(), /Weight · 1 year/);
+  // The statistics read again: the same period.
+  card._stale = true;
+  card._redraw();
+  await settle();
+  assert.match(html(), /Weight · 1 year/);
+  assert.doesNotMatch((await make("fitness-card", "watch", { config: { show_weight: true } })).html(), /class="per"/, "no scale");
+  assert.doesNotMatch((await make("fitness-card", "scale", { config: { show_weight: true }, callWS: async () => null })).html(), /class="per"/, "no recorder");
+});

@@ -14,6 +14,9 @@ const FT_TREND = 14;
 const FT_DAYS = 60;
 const FT_NIGHTS = 15;
 const FT_MONTH = 30;
+// The periods of the curve of the weight and the body fat (days), and how Intl names them.
+const FT_PERIODS = [[30, 30, "day"], [61, 2, "month"], [183, 6, "month"], [365, 1, "year"]];
+const FT_LONG = new Set(["weight", "body_fat"]);
 // The rings fill up when the card comes into view (ms, the second lap and the last ring included).
 const FT_GROW = 1900;
 const FT_STEPS = 10000;
@@ -56,9 +59,9 @@ const FT_TONE = { prime: "violet", high: "blue", good: "green", middling: "amber
 // The measures whose name is the same everywhere.
 const FT_NAMES = { vo2: "VO₂ max", pai: "PAI", ftp: "FTP" };
 // The measures `metrics` chooses from, with their labels, in the order of the card by default.
-const FT_METRICS = { rhr: "rhr", vo2: "", hrv: "hrv", stress: "stress", calories: "calories", active: "active", distance: "distance", recovery: "t_recovery", strain: "strain", load: "load", pai: "", form: "form", stand: "stand", level: "level", ftp: "", streak: "streak", total: "total" };
+const FT_METRICS = { rhr: "rhr", vo2: "", hrv: "hrv", stress: "stress", calories: "calories", active: "active", distance: "distance", recovery: "t_recovery", strain: "strain", load: "load", pai: "", form: "form", stand: "stand", level: "level", ftp: "", streak: "streak", total: "total", weight: "weight", body_fat: "body_fat" };
 // The ones whose month a tap opens; the others open their details.
-const FT_TRENDS = new Set(["rhr", "vo2", "hrv", "stress", "strain", "load", "pai", "form", "ftp"]);
+const FT_TRENDS = new Set(["rhr", "vo2", "hrv", "stress", "strain", "load", "pai", "form", "ftp", ...FT_LONG]);
 const FT_RING = { steps: "blue", intensity: "amber", sleep: "violet" };
 
 // ── Card ─────────────────────────────────────────────────────────────────────
@@ -68,7 +71,7 @@ class FitnessCard extends ScCard {
   static i18n = FT_I18N;
   static tones = FT_TONE;
   static refresh = FT_REFRESH;
-  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_energy: true, show_measures: true, show_activities: true, show_week: true, show_route: false, animations: true };
+  static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_energy: true, show_measures: true, show_weight: false, show_activities: true, show_week: true, show_route: false, animations: true };
 
   static getStubConfig() {
     return {};
@@ -94,27 +97,39 @@ class FitnessCard extends ScCard {
 
   // The daily totals (the week, the days in a row, the trend of a morning score), the nights and a day of history for a live
   // score. A night is read at the last hour of its day: before the sync of the morning, the sensor still has the one before.
-  async _fetch(ids, live, nights, key) {
+  async _fetch(ids, live, nights, weight, key) {
     this._busy = true;
     this._stale = false;
     const now = Date.now();
     const tz = rcZone(this._hass);
     try {
-      const [stats, sleep, history] = await Promise.all([
+      const [stats, sleep, history, scale] = await Promise.all([
         ids.length ? this._ask({ type: "recorder/statistics_during_period", start_time: new Date(rcDayStart(now, tz, 1 - FT_DAYS)).toISOString(), statistic_ids: ids, period: "day", types: ["change", "max", "mean", "state"] }) : null,
         nights.length ? this._ask({ type: "recorder/statistics_during_period", start_time: new Date(rcDayStart(now, tz, 1 - FT_NIGHTS)).toISOString(), statistic_ids: nights, period: "hour", types: ["mean", "state"] }) : null,
         live ? this._ask({ type: "history/history_during_period", start_time: new Date(now - FT_DAY).toISOString(), entity_ids: [live], minimal_response: true, no_attributes: true, significant_changes_only: false }) : null,
+        weight ? this._daily(weight, FT_MONTH, now, tz) : null,
       ]);
       const old = this._data?.key === key ? this._data : {};
       const byDay = (all, read) => all && Object.fromEntries(Object.entries(all).map(([id, rows]) => [id, read(rows, tz)]));
       const days = byDay(stats, ftDays) ?? old.days ?? {};
       const last = byDay(sleep, ftLasts) ?? old.nights ?? {};
       const curve = history ? (history[live] || []).map((s) => [(s.lu ?? s.lc) * 1000 || Date.parse(s.last_changed), Number(s.s ?? s.state)]).filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v)) : (old.curve ?? []);
-      this._data = { key, days, nights: last, curve };
+      this._data = { key, days, nights: last, curve, scale: scale ?? old.scale ?? [] };
     } finally {
       this._busy = false;
     }
     this._redraw();
+  }
+
+  // The values of a measure day by day, `[midnight, value]`: the last one of each day, or its average over the long
+  // periods. Today's is the sensor's own.
+  async _daily(id, days, now, tz) {
+    const all = await this._ask({ type: "recorder/statistics_during_period", start_time: new Date(rcDayStart(now, tz, 1 - days)).toISOString(), statistic_ids: [id], period: days > 61 ? "day" : "hour", types: ["mean", "state"] });
+    if (!all) return null;
+    const out = ftLasts(all[id], tz);
+    const live = scNum(this._hass.states[id]);
+    if (live != null) out.set(rcDayStart(now, tz), live);
+    return [...out];
   }
 
   _pick() {
@@ -149,9 +164,10 @@ class FitnessCard extends ScCard {
     else if (val("readiness") != null) score = { ...FT_READY, live: false, v: val("readiness"), id: id("readiness") };
     const ids = [...new Set([...(pick.roles.steps || []), ...(pick.roles.intensity || [])].map((x) => x.id).concat(score && !score.live ? [score.id] : []))];
     const nights = ["sleep", "steps_yesterday", "intensity_yesterday"].flatMap((role) => pick.roles[role] || []).map((x) => x.id);
-    const key = JSON.stringify([ids, nights, score?.id]);
-    if (h.callWS && !this._busy && (this._stale || this._data?.key !== key)) this._fetch(ids, score?.live ? score.id : null, nights, key);
-    const data = this._data?.key === key ? this._data : { days: {}, nights: {}, curve: [] };
+    const scale = id("weight") ?? null;
+    const key = JSON.stringify([ids, nights, score?.id, scale]);
+    if (h.callWS && !this._busy && (this._stale || this._data?.key !== key)) this._fetch(ids, score?.live ? score.id : null, nights, scale, key);
+    const data = this._data?.key === key ? this._data : { days: {}, nights: {}, curve: [], scale: [] };
 
     const rings = [this._stepsRing(pick, st, val, id), this._intensityRing(pick, val, id, data, now, tz), this._sleepRing(st, val, id, (pick.roles.sleep || []).some((x) => past(x.id)))].filter(Boolean);
     const known = this._config.show_activities === false ? [] : ftActivities(h, pick);
@@ -164,10 +180,15 @@ class FitnessCard extends ScCard {
     const weeks = this._config.show_week === false ? [] : rings.map((r) => this._week(pick, r, data, now, tz)).filter(Boolean);
     for (const r of rings) r.week = weeks.some((w) => w.k === r.k);
     m.week = weeks.find((w) => w.k === this._ringOf) ?? weeks[0] ?? null;
-    m.trend = this._month?.rows ? this._month : null;
     const why = val("readiness") == null || this._config.show_energy === false ? [] : Object.entries(FT_FACTORS).map(([k, label]) => ({ label, v: st("readiness").attributes[k] })).filter((f) => Number.isFinite(f.v));
     m.why = why.length > 1 ? { v: val("readiness"), list: why } : null;
-    m.tiles = this._config.show_measures === false ? [] : this._tiles(st, val, id);
+    this._goalId = id("weight_goal");
+    m.tiles = this._config.show_measures === false ? [] : this._tiles(st, val, id, data.scale);
+    // The curve open: the one of the tile tapped, else the weight's when it always stays.
+    if (this._config.show_weight && scale && h.callWS && this._pinned?.data !== this._data) this._pin(scale);
+    const shown = this._month?.rows ? this._month : this._config.show_weight && scale && this._pinned?.rows ? this._pinned : null;
+    m.trend = shown && { ...shown, tile: m.tiles.find((x) => x.role === shown.role) ?? this._scaleTile(shown.role, st, val, id, data.scale) };
+    if (m.trend && !m.trend.tile) m.trend = null;
     const plan = st("planned");
     m.planned = plan && !["unknown", "unavailable", ""].includes(plan.state) ? { id: id("planned"), name: plan.state, sport: plan.attributes.sportTypeKey, text: plan.attributes.steps_summary } : null;
     const open = this._open.has("acts") || (!rings.length && !score);
@@ -517,7 +538,36 @@ class FitnessCard extends ScCard {
   }
 
   // The measures the source has, each with a line that places it: the ones of `metrics` in its order, else all of them.
-  _tiles(st, val, id) {
+  // The weight or the body fat: what it became in a month, and when it was measured last.
+  _scaleTile(role, st, val, id, rows) {
+    const v = val(role);
+    if (!FT_LONG.has(role) || v == null) return null;
+    const now = Date.now();
+    const tz = rcZone(this._hass);
+    const unit = st(role).attributes.unit_of_measurement ?? "";
+    // The change needs a month of values, give or take a week.
+    const first = role === "weight" && rows.length > 1 && rows[0][0] <= rcDayStart(now, tz, 8 - FT_MONTH) ? rows[0][1] : null;
+    const change = first == null ? "" : this._t("in_30d", { v: `${this._intl(Intl.NumberFormat, { maximumFractionDigits: 1, signDisplay: "exceptZero" }, (v - first).toFixed(1), v - first)} ${unit}`.trim() });
+    // Told by the sensor (Garmin), else the day of the last change.
+    const measured = ftTime(st("weight")?.attributes.measurement_time);
+    const ins = ftWeighIns(rows);
+    const at = measured ?? (ins.length > 1 ? ins.at(-1)[0] : null);
+    const when = at == null ? "" : this._t("weighed", { t: this._daysAgo(at, now, tz) });
+    const alone = role === "weight" && val("body_fat") == null;
+    const line = role === "body_fat" ? when : [change, alone && when].filter(Boolean).join(" · ");
+    return { role, id: id(role), range: null, label: this._t(role), value: this._fmt(v, 1), unit, line, tone: "" };
+  }
+
+  _daysAgo(t, now, tz) {
+    const n = Math.min(0, Math.round((rcDayStart(t, tz) - rcDayStart(now, tz)) / FT_DAY));
+    try {
+      return scIntl(Intl.RelativeTimeFormat, this._lang(), { numeric: "auto" }).format(n, "day");
+    } catch {
+      return `${n} d`;
+    }
+  }
+
+  _tiles(st, val, id, scale) {
     const out = [];
     const wanted = [this._config.metrics ?? []].flat();
     const add = (role, value, unit = "", line = "", tone = "") => value != null && out.push({ role, id: id(role), range: null, label: FT_METRICS[role] ? this._t(FT_METRICS[role]) : FT_NAMES[role], value, unit, line, tone });
@@ -557,6 +607,10 @@ class FitnessCard extends ScCard {
     add("streak", num("streak"), this._t("wk"));
     const total = val("total", "meters");
     if (total != null) add("total", ...this._far(total));
+    for (const role of FT_LONG) {
+      const tile = this._scaleTile(role, st, val, id, scale);
+      if (tile) out.push(tile);
+    }
     return wanted.length ? wanted.map((role) => out.find((x) => x.role === role)).filter(Boolean) : out;
   }
 
@@ -568,44 +622,111 @@ class FitnessCard extends ScCard {
   }
 
   _measures(m) {
-    if (!m.tiles.length) return "";
+    if (!m.tiles.length) return this._monthChart(m);
     const cells = m.tiles.map((x) => `<button class="sb${m.trend?.role === x.role ? " on" : ""}" ${FT_TRENDS.has(x.role) ? `data-trend="${x.role}" aria-expanded="${m.trend?.role === x.role}"` : ""} data-more="${rcEsc(x.id)}" data-k="m-${x.role}"><span class="sl">${rcEsc(x.label)}</span><span class="sv">${rcEsc(x.value)}${x.unit ? ` <small>${rcEsc(x.unit)}</small>` : ""}</span>${x.line ? `<span class="ss${x.tone ? ` t-${x.tone} tn` : ""}">${rcEsc(x.line)}</span>` : ""}${x.range ? `<span class="rg" aria-hidden="true"><i style="left:${(x.range.at * 100).toFixed(1)}%"></i></span>` : ""}</button>`);
     return `<div class="g3${m.tiles.length % 3 === 1 ? " two" : ""}">${cells.join("")}</div>${this._monthChart(m)}`;
   }
 
-  // A measure over the last 30 days, opened by its tile: its line, its lowest and highest day.
+  // A measure over the last 30 days, opened by its tile: its line, its lowest and highest day. The weight and the body
+  // fat go further back, from one weigh-in to the next.
   _monthChart(m) {
-    const tile = m.trend && m.tiles.find((x) => x.role === m.trend.role);
-    if (!tile) return "";
-    const { rows } = m.trend;
+    if (!m.trend) return "";
+    const { tile, role, days = FT_MONTH } = m.trend;
+    const long = FT_LONG.has(role);
+    const rows = long ? ftWeighIns(m.trend.rows) : m.trend.rows;
     const values = rows.map(([, v]) => v);
     const [lo, hi] = [Math.min(...values), Math.max(...values)];
-    const digits = hi - lo < 5 ? 1 : 0;
-    const from = rcDayStart(Date.now(), rcZone(this._hass), 1 - FT_MONTH);
-    const X = (t) => 4 + ((t - from) / FT_DAY / (FT_MONTH - 1)) * 328;
-    const Y = (v) => (hi > lo ? 58 - ((v - lo) / (hi - lo)) * 46 : 35);
-    const line = rows.map(([t, v], i) => `${i ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
-    const avg = values.reduce((a, b) => a + b, 0) / values.length;
-    const day = (t) => this._intl(Intl.DateTimeFormat, { day: "numeric", month: "short", timeZone: rcZone(this._hass) }, "", new Date(t));
-    const title = `${tile.label} · ${this._t("last_30d")}`;
-    return `<div class="box mo"><button class="fh" data-more="${rcEsc(tile.id)}" data-k="f-month"><span class="st">${rcEsc(title)}</span><span class="tot">${rcEsc(`${this._fmt(lo, digits)} – ${this._fmt(hi, digits)}`)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button><svg class="cv t-blue" viewBox="0 0 336 78" role="img" aria-label="${rcEsc(title)}"><path class="gd" d="M0 ${Y(avg).toFixed(1)}H336"/><path class="ln" d="${line}"/><circle cx="${X(rows.at(-1)[0]).toFixed(1)}" cy="${Y(values.at(-1)).toFixed(1)}" r="4"/><text x="0" y="75">${rcEsc(day(from))}</text><text x="168" y="75" text-anchor="middle">${rcEsc(this._t("avg_v", { v: this._fmt(avg, digits) }))}</text><text x="336" y="75" text-anchor="end">${rcEsc(this._t("today"))}</text></svg></div>`;
+    const digits = long || hi - lo < 5 ? 1 : 0;
+    const now = Date.now();
+    const tz = rcZone(this._hass);
+    // A sensor younger than the period: the curve starts with it.
+    const from = long ? Math.max(rcDayStart(now, tz, 1 - days), rows[0][0]) : rcDayStart(now, tz, 1 - days);
+    const X = (t) => 4 + ((t - from) / Math.max(FT_DAY, rcDayStart(now, tz) - from)) * 328;
+    // The goal is on the scale unless it would flatten the curve.
+    const goal = role === "weight" ? this._weightGoal(tile) : null;
+    const near = goal != null && Math.max(hi, goal) - Math.min(lo, goal) <= Math.max(3 * (hi - lo), 2);
+    const [low, high] = near ? [Math.min(lo, goal), Math.max(hi, goal)] : [lo, hi];
+    const Y = (v) => (high > low ? 58 - ((v - low) / (high - low)) * 46 : 35);
+    const at = rows.map(([t, v]) => [X(t).toFixed(1), Y(v).toFixed(1)]);
+    // The same weight all along: a flat line to today.
+    if (at.length === 1) at.push([X(rcDayStart(now, tz)).toFixed(1), at[0][1]]);
+    const line = at.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
+    const known = m.trend.rows.map(([, v]) => v);
+    const avg = known.reduce((a, b) => a + b, 0) / known.length;
+    const day = (t) => this._intl(Intl.DateTimeFormat, days > 183 ? { month: "short", year: "numeric", timeZone: tz } : { day: "numeric", month: "short", timeZone: tz }, "", new Date(t));
+    const title = `${tile.label} · ${days === FT_MONTH ? this._t("last_30d") : this._period(days, "long")}`;
+    const unit = long && tile.unit ? ` ${tile.unit}` : "";
+    const aim = goal == null ? "" : this._t("goal_v", { v: `${this._fmt(goal, 1)}${unit}` });
+    // Under the line when there is no room above it.
+    const goalLine = near ? `<path class="gw" d="M0 ${Y(goal).toFixed(1)}H336"/><text class="gt" x="0" y="${(Y(goal) + (Y(goal) < 24 ? 12 : -4)).toFixed(1)}">${rcEsc(aim)}</text>` : "";
+    const dots = long && at.length > 2 && at.length < 40 ? at.slice(0, -1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join("") : "";
+    const away = aim && !near ? `<div class="wn">${rcEsc(aim)}</div>` : "";
+    const periods = long ? `<div class="per">${FT_PERIODS.map(([d]) => `<button data-days="${d}" data-k="p-${d}" aria-pressed="${d === days}" aria-label="${rcEsc(this._period(d, "long"))}"${d === days ? ' class="on"' : ""}>${rcEsc(this._period(d, "narrow"))}</button>`).join("")}</div>` : "";
+    return `<div class="box mo"><button class="fh" data-more="${rcEsc(tile.id)}" data-k="f-month"><span class="st">${rcEsc(title)}</span><span class="tot">${rcEsc(`${this._fmt(lo, digits)} – ${this._fmt(hi, digits)}${unit}`)}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button><svg class="cv t-blue" viewBox="0 0 336 78" role="img" aria-label="${rcEsc(title)}"><path class="gd" d="M0 ${Y(avg).toFixed(1)}H336"/>${goalLine}<path class="ln" d="${line}"/>${dots}<circle cx="${at.at(-1)[0]}" cy="${at.at(-1)[1]}" r="4"/><text x="0" y="75">${rcEsc(day(from))}</text><text x="168" y="75" text-anchor="middle">${rcEsc(this._t("avg_v", { v: this._fmt(avg, digits) }))}</text><text x="336" y="75" text-anchor="end">${rcEsc(this._t("today"))}</text></svg>${away}${periods}</div>`;
   }
 
-  // Opens a measure's month, or its details when the recorder keeps none of it.
+  // « 6 m », « 6 months ».
+  _period(days, unitDisplay) {
+    const [, n, unit] = FT_PERIODS.find(([d]) => d === days);
+    return this._intl(Intl.NumberFormat, { style: "unit", unit, unitDisplay }, `${n} ${unit}`, n);
+  }
+
+  // The goal in the unit of the weight: the card's, else the scale's.
+  _weightGoal(tile) {
+    const option = this._config.weight_goal;
+    const st = this._hass.states[typeof option === "string" && Number.isNaN(Number(option)) ? option : this._goalId];
+    const own = Number(option);
+    if (own > 0) return own;
+    const v = ftValue(st, "kilos");
+    if (!(v > 0)) return null;
+    return st.attributes.unit_of_measurement ? v / ftFactor({ attributes: { unit_of_measurement: tile.unit } }, "kilos") : v;
+  }
+
+  // Opens a measure's curve, or its details when the recorder keeps none of it.
   async _openMonth(role, id) {
     if (this._month?.role === role) this._month = null;
     else {
-      this._month = { role };
-      const tz = rcZone(this._hass);
-      const all = this._hass.callWS ? await this._ask({ type: "recorder/statistics_during_period", start_time: new Date(rcDayStart(Date.now(), tz, 1 - FT_MONTH)).toISOString(), statistic_ids: [id], period: "day", types: ["mean", "state"] }) : null;
+      const asked = (this._month = { role, id });
+      const rows = await this._rowsOf(role, id, FT_MONTH);
       // Another tile was tapped, or the card folded, meanwhile.
-      if (this._month?.role !== role) return;
-      const rows = [...ftLasts(all?.[id], tz)];
+      if (this._month !== asked) return;
       if (rows.length < 3) {
         this._month = null;
         rcMoreInfo(this, id);
-      } else this._month = { role, rows };
+      } else this._month = { role, id, days: FT_MONTH, rows };
     }
+    this._redraw();
+  }
+
+  async _rowsOf(role, id, days) {
+    if (!this._hass.callWS) return [];
+    const now = Date.now();
+    const tz = rcZone(this._hass);
+    if (FT_LONG.has(role)) return (await this._daily(id, days, now, tz)) ?? [];
+    const all = await this._ask({ type: "recorder/statistics_during_period", start_time: new Date(rcDayStart(now, tz, 1 - days)).toISOString(), statistic_ids: [id], period: "day", types: ["mean", "state"] });
+    return [...ftLasts(all?.[id], tz)];
+  }
+
+  // The curve of the weight that always stays, read again with the other statistics.
+  async _pin(id) {
+    const data = this._data;
+    const days = this._pinned?.days ?? FT_MONTH;
+    this._pinned = { ...this._pinned, role: "weight", id, days, data };
+    if (!data) return;
+    const rows = days === FT_MONTH ? data.scale : await this._rowsOf("weight", id, days);
+    if (this._pinned.data !== data || this._pinned.days !== days) return;
+    this._pinned = { ...this._pinned, rows: rows.length ? rows : null };
+    this._redraw();
+  }
+
+  // Another period of the curve shown; the one before stays until the new one has come.
+  async _setPeriod(days) {
+    const which = this._month?.rows ? "_month" : "_pinned";
+    const from = this[which];
+    if (!from?.rows || from.days === days) return;
+    const rows = await this._rowsOf(from.role, from.id, days);
+    if (this[which]?.role !== from.role || !rows.length) return;
+    this[which] = { ...this[which], days, rows };
     this._redraw();
   }
 
@@ -618,6 +739,7 @@ class FitnessCard extends ScCard {
         this._open.delete("acts");
         this._redraw();
       });
+    for (const b of root.querySelectorAll("[data-days]") || []) rcOn(b, "click", () => this._setPeriod(Number(b.dataset.days)));
     for (const b of root.querySelectorAll("[data-more]") || [])
       rcOn(b, "click", () => (b.dataset.trend ? this._openMonth(b.dataset.trend, b.dataset.more) : rcMoreInfo(this, b.dataset.more)));
   }
@@ -767,6 +889,13 @@ class FitnessCard extends ScCard {
     .mo .fh:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .mo .st { flex: 1; min-width: 0; white-space: normal; } .mo .tot { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; }
     .mo ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
+    /* The weight: its goal, and the periods of its curve. */
+    .cv .gw { fill: none; stroke: #2f9e44; stroke-width: 1.4; stroke-dasharray: 5 4; }
+    .cv text.gt { font-weight: 600; fill: color-mix(in srgb, #2f9e44 80%, var(--primary-text-color)); }
+    .per { display: flex; gap: 6px; margin-top: 8px; }
+    .per button { all: unset; flex: 1; padding: 5px 0; border-radius: 999px; text-align: center; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--secondary-text-color); background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
+    .per button.on { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 14%, transparent); }
+    .per button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
     .wn { margin-top: 2px; font-size: 12px; color: var(--secondary-text-color); }
     .g3.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ct.act { width: 100%; margin-top: 10px; cursor: pointer; }
@@ -804,9 +933,10 @@ const ftSchema = (booleans) => (lang) => [
   { name: "steps_goal", selector: { number: { min: 1000, max: 50000, step: 500, mode: "box" } } },
   { name: "sleep_goal", selector: { number: { min: 4, max: 14, step: 0.25, mode: "box", unit_of_measurement: "h" } } },
   { name: "intensity_goal", selector: { number: { min: 5, max: 1500, step: 5, mode: "box", unit_of_measurement: "min" } } },
+  { name: "weight_goal", selector: { number: { min: 1, max: 700, step: 0.1, mode: "box" } } },
   { name: "metrics", selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: Object.entries(FT_METRICS).map(([value, key]) => ({ value, label: key ? rcT(FT_I18N, lang, key) : FT_NAMES[value] })) } } },
   { name: "navigation_path", selector: { navigation: {} } },
-  ...rcBooleans("show_title", "show_subtitle", "illustration", "show_energy", "show_measures", "show_activities", "show_route", "show_week", "animations", ...booleans),
+  ...rcBooleans("show_title", "show_subtitle", "illustration", "show_energy", "show_measures", "show_weight", "show_activities", "show_route", "show_week", "animations", ...booleans),
   {
     name: "illustration_theme",
     selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: rcT(FT_I18N, lang, `ed_theme_${value}`) })) } },
@@ -814,7 +944,7 @@ const ftSchema = (booleans) => (lang) => [
   ...rcAdvanced(FT_I18N, lang, "language"),
 ];
 
-const FT_HELPERS = ["devices", "steps_goal", "sleep_goal", "intensity_goal", "metrics", "show_route", "zoom", "language"];
+const FT_HELPERS = ["devices", "steps_goal", "sleep_goal", "intensity_goal", "weight_goal", "metrics", "show_weight", "show_route", "zoom", "language"];
 
 rcRegister(FitnessCard, rcEditor({ card: FitnessCard, helpers: FT_HELPERS, schema: ftSchema([]) }), "Fitness Card", "Energy, steps, sleep and intensity in one dial, the measures, the latest activities and the week, from any watch, ring or phone");
 
