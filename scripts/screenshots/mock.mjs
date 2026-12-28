@@ -1,7 +1,7 @@
 // The mock trackers of the screenshots, animations and tests: a scene per kind of source (a watch with an energy score,
 // a band with a morning recovery, a phone without a score, an app that only knows the activities), the recorder's daily
 // totals and the day's curve. The clock is fixed, so that a capture only changes when the card does.
-export const SCENE_NAMES = ["watch", "drained", "older", "band", "phone", "sport"];
+export const SCENE_NAMES = ["watch", "drained", "older", "band", "phone", "sport", "scale"];
 
 const NOW = new Date(2026, 11, 22, 17, 30).getTime();
 const at = (d, h) => new Date(2026, 11, d, Math.floor(h), Math.round((h % 1) * 60)).getTime();
@@ -19,7 +19,7 @@ export const pageScript = () => `(() => {
   window.__ws = async function (msg) {
     const d = this.__ws;
     if (msg.type === "config/entity_registry/list") return d.registry;
-    if (msg.type === "recorder/statistics_during_period") return Object.fromEntries(msg.statistic_ids.map((id) => [id, d.stats[id] || []]));
+    if (msg.type === "recorder/statistics_during_period") return Object.fromEntries(msg.statistic_ids.map((id) => [id, (d.stats[id] || []).filter((r) => !/_(weight|body_fat)$/.test(id) || r.start >= Date.parse(msg.start_time))]));
     if (msg.type === "history/history_during_period") return Object.fromEntries(msg.entity_ids.map((id) => [id, d.history[id] || []]));
     return null;
   };
@@ -32,6 +32,11 @@ const HEART = Array.from({ length: 29 }, (_, i) => 56 - i * 0.12 + 1.3 * Math.si
 const EARLIER = Array.from({ length: 20 }, (_, i) => Math.round(7600 + 2300 * Math.sin(i * 1.7)));
 const STEPS = [...EARLIER, 7210, 9840, 11200, 6480, 8900, 12300, 5100, 6900, 10450, 7600, 10980, 5300, 8100];
 const MINUTES = [20, 34, 0, 41, 12, 55, 0, 22, 48, 10, 62, 0, 58];
+
+// A year of weigh-ins, every two to seven days, the last one the day before yesterday: `[days ago, kg]`.
+const WEIGHINS = [];
+for (let ago = 364, i = 0; ago >= 2; ago -= 2 + ((i * 5) % 6), i++) WEIGHINS.push([ago, 75.6 - 3 * (1 - ago / 364) + 0.45 * Math.sin(i * 1.9) + 0.35 * Math.sin(i / 7)]);
+WEIGHINS.push([2, 72.4]);
 
 const ACTIVITIES = [
   { activityId: 1, activityName: "Evening swim", activityType: "lap_swimming", startTime: local(18, 19), duration: 2460, distance: 1500, averageHR: 128 },
@@ -83,6 +88,12 @@ const SCENES = {
     });
     g("last_activity_route", "Morning trail run", undefined, { polyline: loop });
     g("last_synced", iso(22, 17.3));
+  },
+  // The watch and what its account knows of the scale.
+  scale: (t) => {
+    SCENES.watch(t);
+    t.put("garmin_connect", "Watch", "weight", 72.4, "kg", { measurement_time: iso(20, 7.5) });
+    t.put("garmin_connect", "Watch", "body_fat", 18.6, "%");
   },
   // A watch without a readiness, an HRV nor a sleep score, its small steps goal reached.
   older: (t) => {
@@ -165,6 +176,11 @@ export const setup = (s) => {
       const unit = states[id].attributes.unit_of_measurement === "h" ? 1 : 60;
       // The night before until the sync of the morning.
       stats[id] = NIGHTS.flatMap((v, i) => [[1, NIGHTS[i - 1] ?? v], [23, v]].map(([h, x]) => ({ start: new Date(2026, 11, 8 + i, h).getTime(), mean: x * unit })));
+    }
+    // The sensor keeps a weigh-in until the next one.
+    if (/_(weight|body_fat)$/.test(id)) {
+      const k = id.endsWith("weight") ? 1 : 0.257;
+      stats[id] = Array.from({ length: 364 }, (_, i) => ({ start: new Date(2026, 11, 22 - 364 + i, 23).getTime(), mean: Number((WEIGHINS.findLast(([ago]) => ago >= 364 - i)[1] * k).toFixed(1)) }));
     }
     if (/_resting_heart_rate$/.test(id)) stats[id] = days(HEART);
     if (/intensity_minutes$|exercise_time$/.test(id)) stats[id] = days(MINUTES);

@@ -11,7 +11,8 @@ export const FT_STALE = 26 * 36e5;
 const FT_MINUTES = { h: 60, hr: 60, min: 1, m: 1, s: 1 / 60, sec: 1 / 60, ms: 1 / 6e4, d: 1440 };
 const FT_METERS = { m: 1, km: 1000, mi: 1609.344, ft: 0.3048, yd: 0.9144, cm: 0.01, mm: 0.001 };
 const FT_KCAL = { kcal: 1, Cal: 1, cal: 0.001, kJ: 1 / 4.184, MJ: 1000 / 4.184, J: 1 / 4184, Wh: 0.860421, kWh: 860.421 };
-const FT_UNITS = { minutes: FT_MINUTES, meters: FT_METERS, kcal: FT_KCAL };
+const FT_KILOS = { kg: 1, g: 0.001, lb: 0.45359237, lbs: 0.45359237, st: 6.35029318, oz: 0.028349523 };
+const FT_UNITS = { minutes: FT_MINUTES, meters: FT_METERS, kcal: FT_KCAL, kilos: FT_KILOS };
 
 // The level of a score, from 0 (low) to 4 (at its best).
 export const FT_LEVELS = ["low", "middling", "good", "high", "prime"];
@@ -80,6 +81,8 @@ export const FT_SOURCES = {
       planned: ["today_scheduled_workout"],
       route: ["last_activity_route"],
       sync: ["last_synced"],
+      weight: ["weight"],
+      body_fat: ["body_fat"],
     },
   },
   whoop: {
@@ -103,6 +106,7 @@ export const FT_SOURCES = {
       act_z3: ["zone_durations_zone_three_milli"],
       act_z4: ["zone_durations_zone_four_milli"],
       act_z5: ["zone_durations_zone_five_milli"],
+      weight: ["body_measurement_weight_kilogram"],
     },
   },
   oura: {
@@ -173,6 +177,7 @@ export const FT_SOURCES = {
       act_distance: ["last_activity_distance"],
       act_hr: ["last_activity_avg_hr"],
       act_climb: ["last_activity_elevation"],
+      weight: ["weight"],
     },
   },
   ultrahuman: {
@@ -202,6 +207,7 @@ export const FT_SOURCES = {
       list: ["exercises"],
       last: ["last_exercise"],
       sync: ["last_sync"],
+      weight: ["weight"],
     },
   },
   zepp2hass: {
@@ -236,6 +242,9 @@ export const FT_SOURCES = {
       act_duration: ["workout_duration"],
       act_distance: ["workout_distance"],
       act_climb: ["workout_elevation"],
+      weight: ["weight_kg"],
+      weight_goal: ["weight_goal"],
+      body_fat: ["fat_ratio"],
     },
   },
   google_health: {
@@ -254,6 +263,8 @@ export const FT_SOURCES = {
       distance: ["_distance"],
       floors: ["floors"],
       sync: ["last_sync_time"],
+      weight: ["weight"],
+      body_fat: ["body_fat"],
     },
   },
   mobile_app: {
@@ -275,6 +286,8 @@ export const FT_SOURCES = {
       floors: ["_health_flights_climbed", "_health_connect_floors_climbed"],
       stand: ["_health_apple_stand_hours"],
       stand_goal: ["_health_apple_stand_hours_goal"],
+      weight: ["_health_connect_weight"],
+      body_fat: ["_health_connect_body_fat"],
     },
   },
   healthsync: {
@@ -293,6 +306,8 @@ export const FT_SOURCES = {
       floors: ["_flightsClimbed_today"],
       slots: [/_workout_slot_(\d+)$/],
       sync: ["_last_sync"],
+      weight: ["_weight"],
+      body_fat: ["_bodyFatPercentage"],
     },
   },
   ha_strava: {
@@ -324,6 +339,9 @@ export const FT_SOURCES = {
 
 // The roles that a single sensor or a sum fills with a number, a text or a time (not the activities').
 const FT_ROLES = [...new Set(Object.values(FT_SOURCES).flatMap((s) => Object.keys(s.roles)))];
+
+// The scale: a sensor of these alone in `entities` does not leave the watch out.
+const FT_SCALE = new Set(["weight", "weight_goal", "body_fat"]);
 
 // Sensors without a translation key: their unique ids are asked for (see `reg` below).
 export const ftNeedsIds = (hass) => Object.values(hass.entities || {}).some((e) => FT_SOURCES[e.platform] && !e.translation_key);
@@ -393,7 +411,7 @@ export const ftPick = (hass, groups, config) => {
   );
   let list;
   if (wanted.length) list = wanted.map((d) => groups.find((g) => g.devices.includes(d))).filter(Boolean);
-  else if (Object.keys(own).length) {
+  else if (Object.keys(own).some((role) => !FT_SCALE.has(role))) {
     const ids = new Set(Object.values(own).flat().map((x) => x.id));
     const devices = new Set([...ids].map((id) => hass.entities?.[id]?.device_id).filter(Boolean));
     list = groups.filter((g) => g.devices.some((d) => devices.has(d)));
@@ -448,6 +466,10 @@ export const ftLasts = (rows, tz) => {
   }
   return out;
 };
+
+// The weigh-ins of a period out of its days: the first value, then each change. A scale is not used every day, and its
+// sensor keeps the last weight meanwhile: the days that only repeat it are not weigh-ins.
+export const ftWeighIns = (rows) => rows.filter(([, v], i) => !i || Math.abs(v - rows[i - 1][1]) > 1e-6);
 
 // The first day of the week of `now`: the profile's, else Monday (the week the trackers count over).
 export const ftWeekStart = (now, tz, first) => {
