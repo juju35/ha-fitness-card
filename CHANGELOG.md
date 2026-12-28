@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-12-28
 
 ### Features
 - **Weight and body fat**, from Garmin, Withings, Google Health, Health Connect, WHOOP (weight), Polar (weight), Intervals.icu (weight), HealthSync, or any scale listed in `entities`: the change over 30 days and the last weigh-in (#11).
