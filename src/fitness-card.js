@@ -723,8 +723,12 @@ class FitnessCard extends ScCard {
   async _setPeriod(days) {
     const which = this._month?.rows ? "_month" : "_pinned";
     const from = this[which];
-    if (!from?.rows || from.days === days) return;
+    if (!from?.rows || (this._asked ?? from.days) === days) return;
+    this._asked = days;
     const rows = await this._rowsOf(from.role, from.id, days);
+    // Another period was tapped meanwhile: its answer is the one to show.
+    if (this._asked !== days) return;
+    this._asked = null;
     if (this[which]?.role !== from.role || !rows.length) return;
     this[which] = { ...this[which], days, rows };
     this._redraw();

@@ -18,11 +18,14 @@ const browser = built ? await harness?.launch().catch((err) => {
 }) : null;
 after(() => browser?.close());
 
+// Each card as it comes, then with its options that draw more.
+const CASES = ["fitness-card", "fitness-mini-card"].flatMap((tag) => [[mock?.SCENE_NAMES[0], {}], ["scale", { show_weight: true, weight_goal: 71 }]].map(([scene, options]) => ({ tag, scene, options })));
+
 test("a redraw keeps the scroll position", { skip: !browser && "no Chromium or no build" }, async () => {
   const page = await harness.openServedPage(browser, { theme: "light", width: 460, script: mock.pageScript() });
   await page.setViewportSize({ width: 500, height: 400 });
-  for (const tag of ["fitness-card", "fitness-mini-card"]) {
-    const { hass, config } = mock.setup({ scene: mock.SCENE_NAMES[0], config: {} });
+  for (const { tag, scene, options } of CASES) {
+    const { hass, config } = mock.setup({ scene, config: options });
     const out = await page.evaluate(
       async ({ tag, hass, config }) => {
         const frames = async (n) => {
@@ -62,8 +65,8 @@ test("a redraw keeps the scroll position", { skip: !browser && "no Chromium or n
 
 test("an update that shows nothing new leaves the card as it is", { skip: !browser && "no Chromium or no build" }, async () => {
   const page = await harness.openServedPage(browser, { theme: "light", width: 460 });
-  for (const tag of ["fitness-card", "fitness-mini-card"]) {
-    const { hass, config } = mock.setup({ scene: mock.SCENE_NAMES[0], config: {} });
+  for (const { tag, scene, options } of CASES) {
+    const { hass, config } = mock.setup({ scene, config: options });
     const out = await page.evaluate(
       async ({ tag, hass, config }) => {
         const el = document.createElement(tag);

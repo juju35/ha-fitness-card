@@ -515,6 +515,21 @@ test("the weight: its change, the last weigh-in, its curve over any period", asy
   assert.doesNotMatch(html(), /class="per"/);
 });
 
+test("two periods tapped in a row: the last one stays, whichever answers first", async () => {
+  const { card, html } = await make("fitness-card", "scale", { config: { show_weight: true } });
+  const read = card._rowsOf.bind(card);
+  let slow;
+  card._rowsOf = async (role, id, days) => {
+    if (days === 183) await new Promise((done) => (slow = done));
+    return read(role, id, days);
+  };
+  const first = card._setPeriod(183);
+  await card._setPeriod(365);
+  slow();
+  await first;
+  assert.match(html(), /Weight · 1 year/);
+});
+
 test("the goal of the weight: a line when close, a text when far; in the unit of the sensor", async () => {
   const draw = async (config, states = {}) => {
     const { hass } = makeHass("scale");
